@@ -1,5 +1,10 @@
 # Rust v3 OLS 流式生产基线
 
+> **已被固定池基线取代（2026-09-12）。** 本文记录的动态 Liquid100 受限运行用于
+> 验证 Rust 流式实现和资源量级，但其“全样本曾入池”训练资格会泄露未来成员信息。
+> 不得据此启动正式全量、外推正式耗时或报告论文结果。当前权威规范见
+> [`docs/author_v3_fixed_universe/`](docs/author_v3_fixed_universe/)。
+
 测量时间：2026-09-12。该基线在启动任何全量 OLS 批次前完成；使用 release
 二进制 `rust/target/release/intraday-vol-features-v3-rust`、正式
 `observations_rust`、Liquid100 / 30 分钟、OLS Augmented。
@@ -43,12 +48,16 @@
 | Python 进程峰值 RSS | 816,988,160 bytes（约 0.761 GiB） |
 | 临时宽特征保留 | 0 个 |
 
+基础 observation 层有 1,197 只可用证券，但 Liquid100 月度名单覆盖的历史并集
+只有 **530** 只；流式运行器只处理这 530 只“曾入池”股票，另外 667 只不会进入
+任何 OLS 特征调用。每个月的 OOS 输出仍严格只含当月 100 只成员，530 只是为了
+保留作者式的入池前训练历史。
+
 此前单股 Rust 直接物化基线为 OLS Augmented 约 0.21 s、45 MiB。因此完整
-Liquid100 / 30 分钟 / Augmented（1,197 个 observation 股票、5 个更新窗、每窗
-训练和预测各一遍）约需 11,970 次短 Rust 调用。按本基线线性外推，顺序运行约
-**50--70 分钟**；实际耗时须以完整 manifest 记录为准。Python 进程和单个 Rust
-worker 的峰值均低于 8 GiB 预算，但全量任务仍必须串行，以避免多份 320 列临时
-矩阵同时驻留。
+Liquid100 / 30 分钟 / Augmented（530 个曾入池股票、5 个更新窗、每窗训练和预测
+各一遍）约需 5,300 次短 Rust 调用。按本基线线性外推，顺序运行约 **20--30 分钟**；
+实际耗时须以完整 manifest 记录为准。Python 进程和单个 Rust worker 的峰值均低于
+8 GiB 预算，但全量任务仍必须串行，以避免多份 320 列临时矩阵同时驻留。
 
 ## 全量启动边界
 
