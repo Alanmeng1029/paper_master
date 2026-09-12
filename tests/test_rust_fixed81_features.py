@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 import polars as pl
 import pytest
+import importlib.util
 
 from intraday_volatility.author_protocol import har_windows
 
@@ -47,3 +48,11 @@ def test_rust_debug_matches_pandas_author_transform(tmp_path, model, augmented, 
     expected_mask = (~zero[:-1] & ~zero[1:])[159:] if zero_policy == "origin-and-target" else np.ones(n-160,dtype=bool)
     np.testing.assert_array_equal(actual["sample_eligible"].to_numpy(),expected_mask)
     assert actual.height == n-160  # Masking never compacts the original clock.
+    if model == 'ols':
+        spec=importlib.util.spec_from_file_location('mlp_oracle',Path('scripts/validate_fixed81_mlp.py'))
+        module=importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
+        oracle_x,oracle_keys=module.oracle(data,market,augmented)
+        np.testing.assert_array_equal(oracle_x,actual.select(sorted(c for c in actual.columns if c.startswith('f_'))).to_numpy())
+        np.testing.assert_array_equal(oracle_keys['target_log_rv'].to_numpy(),actual['target_log_rv'].to_numpy())
+        if zero_policy=='origin-and-target':
+            np.testing.assert_array_equal(oracle_keys['eligible'].to_numpy(),actual['sample_eligible'].to_numpy())

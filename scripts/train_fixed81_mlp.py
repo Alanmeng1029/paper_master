@@ -16,7 +16,7 @@ import yaml
 
 from intraday_volatility.fixed81_checkpoint import verify_identity, verify_window
 from intraday_volatility.fixed81_contract import fitting_windows, validate_features
-from intraday_volatility.fixed81_estimators import fit_author_mlp
+from intraday_volatility.fixed81_estimators import fit_author_mlp, require_mps
 from intraday_volatility.fixed81_neural_data import split_for_neural, pack_training_slices
 from intraday_volatility.io import atomic_json, atomic_parquet
 
@@ -26,7 +26,7 @@ def digest(path): return hashlib.sha256(path.read_bytes()).hexdigest()
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument('--config',type=Path,default=Path('configs/author_v3.yaml'))
+    p.add_argument('--config',type=Path,default=Path('configs/author_v3_mlp_mps.yaml'))
     p.add_argument('--scheme',choices=['single','universal','augmented'],required=True)
     p.add_argument('--max-stocks',type=int)
     p.add_argument('--max-windows',type=int)
@@ -46,7 +46,8 @@ def main():
             'neural_learning_rate':0.001,'patience':10,'mlp_epochs':200,'validation_days':250}
     for key,value in locked.items():
         if cfg.get(key)!=value: raise ValueError(f'configuration differs from locked author MLP: {key}')
-    if cfg['runtime']['device']!='cpu': raise ValueError('this runner is the audited CPU implementation')
+    if cfg['runtime']['device']!='mps': raise ValueError('MLP must use the Mac GPU configuration (device: mps)')
+    device=require_mps()
     torch.set_num_threads(int(cfg['runtime']['threads']))
     obs=root/cfg['fixed_observation_directory']/'horizon=30'
     members_file=root/'reference/fixed_universe/members.parquet'
@@ -80,7 +81,7 @@ def main():
                 if n%int(cfg['batch_size'])==1: singleton.append({'window':wi,'stocks':group,'training_rows':n})
         print({'model':'mlp','scheme':args.scheme,'stocks':len(codes),'windows':len(windows),'width':width,
                'max_epochs':epochs,'first_test_origin':str(calendar[windows[0][1]]),
-               'validation_days':cfg['validation_days'],'seed':cfg['seed'],'refit':False,'batchnorm_singleton_cases':singleton})
+               'validation_days':cfg['validation_days'],'seed':cfg['seed'],'refit':False,'device':str(device),'cpu_fallback':False,'batchnorm_singleton_cases':singleton})
         return
     binary=project/'rust/target/release/intraday-vol-features-v3-rust'
     market=obs/'market_observations.parquet'
@@ -90,7 +91,7 @@ def main():
             *[obs/f'stock={code}/observations.parquet' for code in members]]
     hashes={str(p):digest(p) for p in inputs}
     identity={'hashes':hashes,'codes':codes,'scheme':args.scheme,'windows':windows,'epochs':epochs,
-              'python':sys.version,'torch':str(torch.__version__),'numpy':np.__version__}
+              'python':sys.version,'torch':str(torch.__version__),'numpy':np.__version__,'device':str(device),'cpu_fallback':False}
     # JSON round trip normalizes window tuples for strict resumed comparison.
     identity=json.loads(json.dumps(identity))
     dest=args.output_root or root/cfg['fixed_experiment_directory']/f'horizon=30/model=mlp/scheme={args.scheme}'
@@ -142,7 +143,8 @@ def main():
                     batch_size=int(cfg['batch_size']),patience=int(cfg['patience']),learning_rate=float(cfg['neural_learning_rate']),progress=progress)
                 model_root=window_root/'checkpoints'/group_id; model_root.mkdir(parents=True,exist_ok=True)
                 weights=model_root/'weights.pt'; stats=model_root/'normalization.npz'
-                torch.save(model.state_dict(),weights)
+                # Portable checkpoint storage; all model computation remains MPS.
+                torch.save({name:value.detach().cpu() for name,value in model.state_dict().items()},weights)
                 np.savez(stats,x_mean=xstats.mean,x_variance=xstats.variance,y_mean=ystats.mean,y_variance=ystats.variance)
                 models.append({'stocks':group,'training_rows':len(y),'validation_rows':len(vy),'seed':cfg['seed'],
                     'feature_columns':columns,'training_audit':audit,
@@ -155,7 +157,7 @@ def main():
                     with torch.no_grad():
                         for offset in range(0,len(values),int(cfg['batch_size'])):
                             batch=np.asarray(xstats.transform(values[offset:offset+int(cfg['batch_size'])]),dtype=np.float32)
-                            predicted.append(ystats.inverse(model(torch.from_numpy(batch)).view(-1).numpy().astype(np.float64)))
+                            predicted.append(ystats.inverse(model(torch.from_numpy(batch).to(device)).view(-1).cpu().numpy().astype(np.float64)))
                     pred=np.concatenate(predicted)
                     if not np.isfinite(pred).all(): raise ValueError('nonfinite neural prediction')
                     predictions.append(test.select('ts_code','trade_date','target_trade_date','session','time_block','target_log_rv')
@@ -176,7 +178,7 @@ def main():
     atomic_parquet(result,dest/'predictions.parquet'); atomic_json(window_audits,dest/'window_audit.json')
     atomic_json({'zero_rv_policy':policy,'splits':sample_audits},dest/'sample_audit.json')
     atomic_json({'model':'mlp','scheme':args.scheme,'horizon':30,'bounded':bounded,'fixed_members':len(codes),
-        'windows':len(windows),'rows':result.height,'refit':False,'zero_rv_policy':policy,'author_deviation':True,
+        'windows':len(windows),'rows':result.height,'refit':False,'zero_rv_policy':policy,'author_deviation':True,'device':str(device),'cpu_fallback':False,
         'attempt_seconds':time.perf_counter()-started,'total_window_seconds':sum(w['seconds'] for w in window_audits),
         'peak_rss_bytes':max(w['peak_rss_bytes'] for w in window_audits),'identity':identity},dest/'manifest.json')
     atomic_json({'status':'complete','identity':identity},dest/'run.json')

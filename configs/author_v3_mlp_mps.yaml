@@ -1,0 +1,71 @@
+# MLP-only Mac GPU configuration; base CPU/LASSO config stays immutable during its run.
+# Primary authority: local author checkout 826e915a188f0f855dc756ef072dd685c79b3eba.
+# Paper-only additions are named explicitly in model_provenance.
+source_root: /Users/alanmxy/Documents/Quant_Alpha/A_stock_database/lake
+artifact_root: artifacts/research_v3_author
+legacy_reference: artifacts/research_v2/reference
+protocol: author_code_a_share_v1
+fixed_observation_directory: observations_fixed81_zero_flags
+fixed_experiment_directory: experiments_fixed81_zero_filtered_mps
+# User-approved A-share adaptation; never remove rows before lag/target pairing.
+zero_rv_policy: origin-and-target
+start: '2018-01-02'
+end: '2026-08-28'
+pools: [liquid100, csi300, csi500, union]
+# Fixed A-share baseline chosen from the entire available interval history.
+# This is intentionally a full-sample, non-PIT selection to mirror the paper's
+# fixed-universe design; it is not the later Liquid100 PIT extension.
+fixed_universe:
+  id: a_share_global_liquidity81
+  liquidity_horizon_minutes: 10
+  candidate_count: 100
+  max_internal_missing_days: 20
+  expected_member_count: 81
+horizons: [10, 30, 60]
+lag_days: 20
+epsilon: 1.0e-16
+preprocessing: author_global
+quantiles: [0.001, 0.999]
+missing: forward_fill
+target_policy: next_grid_bin
+market: inclusive_mean_log
+market_min_coverage: 0.0
+initial_train_days: 1000
+validation_days: 250
+update_days: 250
+lasso_train_days: 800
+lasso_update_days: 60
+lasso_alpha: 0.0001
+lasso_tol: 0.001
+lasso_max_iter: 1000
+seed: 42
+neural_seeds: [42]
+mlp_hidden: [128, 32]
+mlp_activation: leaky_relu
+mlp_negative_slope: 0.2
+mlp_batch_norm_eps: 0.8
+mlp_epochs: 200
+batch_size: 1024
+neural_learning_rate: 0.001
+patience: 10
+# LSTM and XGBoost have no implementation in the author's checked-out scripts.
+lstm_hidden: [128, 64]
+lstm_epochs: 100
+xgb_learning_rate: 0.1
+xgb_max_depth: 10
+xgb_estimators: 2000
+neural_refit: false
+model_provenance:
+  har: author_hf_hard
+  ols: author_hf_linear
+  lasso: author_hf_lasso_executable_repair
+  mlp: author_hf_dnn
+  xgboost: paper_appendix_B_supplement
+  lstm: paper_appendix_B_supplement
+  sarima: paper_section_5_1_1_supplement
+  shar: paper_equation_26_supplement
+  harq: paper_equation_28_supplement
+runtime:
+  threads: 4
+  max_memory_gib: 8
+  device: mps

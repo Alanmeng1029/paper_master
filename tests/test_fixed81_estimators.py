@@ -5,10 +5,11 @@ from pathlib import Path
 import numpy as np
 from sklearn.linear_model import Lasso
 import torch
+import pytest
 from torch import nn
 
 from intraday_volatility.fixed81_estimators import author_mlp, AuthorNormalization
-from intraday_volatility.fixed81_estimators import BestValidationWeights, fit_author_mlp
+from intraday_volatility.fixed81_estimators import BestValidationWeights, fit_author_mlp, require_mps
 
 
 def author_classes():
@@ -79,6 +80,7 @@ def test_best_checkpoint_is_copy_and_restores_best_not_last():
     assert stopping.best_epoch==1
 
 
+@pytest.mark.skipif(not torch.backends.mps.is_available(),reason='real MPS GPU required; no CPU training fallback')
 def test_mlp_fit_uses_training_statistics_and_restored_validation_loss():
     torch.set_num_threads(2)
     rng=np.random.default_rng(9)
@@ -87,7 +89,16 @@ def test_mlp_fit_uses_training_statistics_and_restored_validation_loss():
     model,x_stats,y_stats,audit=fit_author_mlp(x,y,vx,vy,epochs=3,batch_size=32,patience=2)
     np.testing.assert_array_equal(x_stats.mean,x.mean(axis=0))
     with torch.no_grad():
-        pred=model(torch.tensor(x_stats.transform(vx),dtype=torch.float32)).view(-1)
-        loss=nn.functional.mse_loss(pred,torch.tensor(y_stats.transform(vy),dtype=torch.float32)).item()
+        pred=model(torch.tensor(x_stats.transform(vx),dtype=torch.float32,device='mps')).view(-1)
+        loss=nn.functional.mse_loss(pred,torch.tensor(y_stats.transform(vy),dtype=torch.float32,device='mps')).item()
     np.testing.assert_allclose(loss,audit['best_validation_loss'],rtol=1e-6)
     assert audit['refit'] is False
+    assert audit['device'].startswith('mps') and audit['cpu_fallback'] is False
+
+
+def test_mlp_refuses_cpu_fallback_and_unavailable_gpu(monkeypatch):
+    monkeypatch.setenv('PYTORCH_ENABLE_MPS_FALLBACK','1')
+    with pytest.raises(RuntimeError,match='fallback is forbidden'): require_mps()
+    monkeypatch.setenv('PYTORCH_ENABLE_MPS_FALLBACK','0')
+    monkeypatch.setattr(torch.backends.mps,'is_available',lambda:False)
+    with pytest.raises(RuntimeError,match='CPU training is forbidden'): require_mps()

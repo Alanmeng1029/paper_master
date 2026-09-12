@@ -3,10 +3,20 @@
 The sample eligibility policy belongs to the Rust sample contract, not here.
 """
 import numpy as np
+import os
 import torch
 from torch import nn
 from torch.utils.data import Dataset, DataLoader
 from copy import deepcopy
+
+
+def require_mps():
+    """The user requires Mac GPU training; CPU fallback is never acceptable."""
+    if os.environ.get('PYTORCH_ENABLE_MPS_FALLBACK','0')!='0':
+        raise RuntimeError('CPU fallback is forbidden; unset PYTORCH_ENABLE_MPS_FALLBACK or set it to 0')
+    if not torch.backends.mps.is_available():
+        raise RuntimeError('Mac MPS GPU is unavailable in this process; CPU training is forbidden')
+    return torch.device('mps')
 
 
 def author_mlp(input_size: int) -> nn.Module:
@@ -111,18 +121,20 @@ def fit_author_mlp(train_x,train_y,valid_x,valid_y,*,seed=42,epochs=200,batch_si
     if min(len(train_y),len(valid_y),epochs,batch_size)<1: raise ValueError('empty fit or invalid limits')
     if batch_size<2 or len(train_y)%batch_size==1:
         raise ValueError('BatchNorm singleton last batch; explicit batching adaptation required')
+    device=require_mps()
     torch.manual_seed(seed)
     x_stats=AuthorNormalization(train_x)
     y_stats=AuthorNormalization(train_y)
     train=DataLoader(NormalizedRows(train_x,train_y,x_stats,y_stats),batch_size=batch_size,shuffle=True)
     validation=DataLoader(NormalizedRows(valid_x,valid_y,x_stats,y_stats),batch_size=batch_size,shuffle=False)
-    model=author_mlp(train_x.shape[1])
+    model=author_mlp(train_x.shape[1]).to(device)
     optimizer=torch.optim.Adam(model.parameters(),lr=learning_rate,eps=1e-8)
     stopping=BestValidationWeights(patience)
     history=[]
     for epoch in range(epochs):
         model.train()
         for x,y in train:
+            x=x.to(device); y=y.to(device)
             optimizer.zero_grad()
             loss=nn.functional.mse_loss(model(x).view(-1),y.view(-1))
             if not torch.isfinite(loss): raise ValueError('nonfinite training loss')
@@ -130,6 +142,7 @@ def fit_author_mlp(train_x,train_y,valid_x,valid_y,*,seed=42,epochs=200,batch_si
         model.eval(); total=0.; n=0
         with torch.no_grad():
             for x,y in validation:
+                x=x.to(device); y=y.to(device)
                 total+=nn.functional.mse_loss(model(x).view(-1),y.view(-1),reduction='sum').item()
                 n+=len(y)
         loss=total/n
@@ -137,7 +150,10 @@ def fit_author_mlp(train_x,train_y,valid_x,valid_y,*,seed=42,epochs=200,batch_si
         if progress is not None: progress(history[-1])
         if stopping.update(loss,model,epoch): break
     stopping.restore(model); model.eval()
+    torch.mps.synchronize()
     return model,x_stats,y_stats,{'epochs':history,'best_epoch':stopping.best_epoch,
         'best_validation_loss':stopping.best_loss,'refit':False,
+        'device':str(next(model.parameters()).device),'cpu_fallback':False,
+        'mps_tensor_bytes':torch.mps.current_allocated_memory(),'mps_driver_bytes':torch.mps.driver_allocated_memory(),
         'early_stop_tie_policy':'strict improvement; unavailable author helper',
         'validation_execution':'bounded batches with sample-weighted MSE'}
