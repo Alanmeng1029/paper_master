@@ -11,6 +11,10 @@ path = "src/main.rs"
 name = "intraday-vol-features-rust"
 path = "src/features.rs"
 
+[[bin]]
+name = "intraday-vol-features-v3-rust"
+path = "src/features_v3.rs"
+
 [dependencies]
 anyhow = "1"
 arrow = "59"
