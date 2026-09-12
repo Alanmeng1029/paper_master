@@ -250,9 +250,11 @@ fn main() -> Result<()> {
             } else {
                 vec![&own]
             };
-            for j in i + 1 - p..=i {
-                for source in &channels {
-                    x.push(source[j]);
+            if let Some(start) = (i + 1).checked_sub(p) {
+                for j in start..=i {
+                    for source in &channels {
+                        x.push(source[j]);
+                    }
                 }
             }
         }
