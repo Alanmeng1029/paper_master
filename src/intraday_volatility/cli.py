@@ -15,7 +15,7 @@ from .research_v2 import build_intervals, build_liquid100, build_research_refere
 from .features_v2 import build_features_v2, POOLS
 from .experiments_v2 import run_experiment, summarize_experiments
 from .author_protocol import load_author_config
-from .data_v3 import build_v3_reference, build_v3_intervals, build_v3_liquid100, build_v3_stock_shards, prepare_observations
+from .data_v3 import build_v3_reference, build_v3_intervals, build_v3_liquid100, build_v3_fixed_universe, build_v3_fixed_observations, build_v3_stock_shards, prepare_observations
 from .author_models import run_author_experiment
 
 
@@ -65,6 +65,10 @@ def main() -> None:
     intervals_v3.add_argument("--start", type=parse_day, required=True)
     intervals_v3.add_argument("--end", type=parse_day, required=True)
     commands.add_parser("author-v3-liquid100", help="Build the month-start prior-60-day Liquid100 pool")
+    commands.add_parser("author-v3-fixed-universe", help="Freeze the configured full-history fixed A-share baseline universe")
+    fixed_observations = commands.add_parser("author-v3-fixed-observations", help="Produce and validate Rust fixed81 canonical observations")
+    fixed_observations.add_argument("--horizon", type=int, choices=[10, 30, 60], required=True)
+    fixed_observations.add_argument("--model", choices=["har", "ols", "lasso", "mlp", "xgboost"], default="ols")
     commands.add_parser("author-v3-shard", help="Repartition v3 intervals by stock within the configured memory budget")
     prepare_v3 = commands.add_parser("author-v3-prepare", help="Prepare author-protocol observations by stock")
     prepare_v3.add_argument("--pool", choices=POOLS, required=True)
@@ -82,6 +86,8 @@ def main() -> None:
         if args.command == "author-v3-reference": result = build_v3_reference(author)
         elif args.command == "author-v3-intervals": result = build_v3_intervals(author, args.start, args.end)
         elif args.command == "author-v3-liquid100": result = build_v3_liquid100(author)
+        elif args.command == "author-v3-fixed-universe": result = build_v3_fixed_universe(author)
+        elif args.command == "author-v3-fixed-observations": result = build_v3_fixed_observations(author, args.horizon, args.model)
         elif args.command == "author-v3-shard": result = build_v3_stock_shards(author)
         elif args.command == "author-v3-prepare": result = prepare_observations(author, args.pool, args.horizon, args.model, cutoff=args.cutoff)
         else: result = run_author_experiment(author, pool=args.pool, horizon=args.horizon, model=args.model, scheme=args.scheme)

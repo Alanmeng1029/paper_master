@@ -8,6 +8,7 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 import shutil
+import subprocess
 import duckdb
 import numpy as np
 import polars as pl
@@ -126,6 +127,105 @@ def build_v3_liquid100(config: AuthorConfig) -> dict:
     return {"months": out["month"].n_unique(), "rows": out.height}
 
 
+def build_v3_fixed_universe(config: AuthorConfig) -> dict:
+    """Freeze the user-approved global-liquidity A-share baseline universe.
+
+    The ranking uses full-history daily turnover, intentionally matching the
+    fixed-universe / survivorship character of the paper baseline.  Candidates
+    must span the first and last study dates; internal gaps up to the configured
+    threshold are retained because the author preprocessing forward-fills them.
+    """
+    specification = config.values.get("fixed_universe")
+    if not specification:
+        raise ValueError("configs/author_v3.yaml needs fixed_universe settings")
+    files = sorted((config.root / "intervals").glob("year=*/trade_date=*/intervals.parquet"))
+    if not files:
+        raise FileNotFoundError("build v3 intervals before selecting the fixed universe")
+    calendar = (pl.read_parquet(config.root / "reference" / "trading_calendar.parquet")
+                .filter(pl.col("is_observed_market_day")).sort("trade_date").select("trade_date"))
+    days = calendar["trade_date"].to_list()
+    if not days:
+        raise ValueError("observed trading calendar is empty")
+    horizon = int(specification["liquidity_horizon_minutes"])
+    candidate_count = int(specification["candidate_count"])
+    max_gap_allowed = int(specification["max_internal_missing_days"])
+    daily = (pl.scan_parquet(files).filter(pl.col("horizon_minutes") == horizon)
+             .group_by(["trade_date", "ts_code"]).agg(pl.col("amount_cny").sum().alias("daily_amount_cny"))
+             .collect())
+    ranking = (daily.group_by("ts_code").agg(
+        pl.col("daily_amount_cny").sum().alias("total_amount_cny"),
+        pl.len().alias("observed_days"),
+        pl.col("trade_date").min().alias("first_observed_date"),
+        pl.col("trade_date").max().alias("last_observed_date"))
+        .with_columns((pl.col("total_amount_cny") / len(days)).alias("mean_amount_per_calendar_day"))
+        .sort(["mean_amount_per_calendar_day", "ts_code"], descending=[True, False])
+        .with_row_index("global_liquidity_rank", offset=1))
+    candidates = ranking.head(candidate_count)
+    candidate_codes = candidates["ts_code"].to_list()
+    observed = {code: set(values) for code, values in
+                daily.filter(pl.col("ts_code").is_in(pl.Series(candidate_codes)))
+                .group_by("ts_code").agg(pl.col("trade_date")).iter_rows()}
+    audits = []
+    for code in candidate_codes:
+        missing = [day not in observed[code] for day in days]
+        first_present = next((index for index, absent in enumerate(missing) if not absent), len(days))
+        last_present_reverse = next((index for index, absent in enumerate(reversed(missing)) if not absent), len(days))
+        runs: list[tuple[int, int]] = []
+        run_start: int | None = None
+        for index, absent in enumerate([*missing, False]):
+            if absent and run_start is None:
+                run_start = index
+            elif not absent and run_start is not None:
+                runs.append((run_start, index - 1))
+                run_start = None
+        internal = [(start, end) for start, end in runs if start > 0 and end < len(days) - 1]
+        internal_days = sum(end - start + 1 for start, end in internal)
+        max_internal_gap = max((end - start + 1 for start, end in internal), default=0)
+        if first_present or last_present_reverse:
+            status = "excluded_endpoint_coverage"
+        elif max_internal_gap > max_gap_allowed:
+            status = "excluded_long_internal_gap"
+        else:
+            status = "accepted"
+        audits.append({
+            "ts_code": code,
+            "missing_before_start_days": first_present,
+            "missing_after_end_days": last_present_reverse,
+            "internal_missing_days": internal_days,
+            "internal_gap_count": len(internal),
+            "max_internal_missing_days": max_internal_gap,
+            "selection_status": status,
+        })
+    audit = candidates.join(pl.DataFrame(audits), on="ts_code", validate="1:1")
+    accepted = audit.filter(pl.col("selection_status") == "accepted").sort("global_liquidity_rank")
+    expected = int(specification["expected_member_count"])
+    if accepted.height != expected:
+        raise ValueError(f"fixed universe count changed: expected {expected}, got {accepted.height}")
+    root = config.root / "reference" / "fixed_universe"
+    identity = {"config": config.fingerprint, "id": specification["id"], "ranking": "full_history_total_amount / observed_calendar_days",
+                "candidate_count": candidate_count, "max_internal_missing_days": max_gap_allowed,
+                "first_trade_date": str(days[0]), "last_trade_date": str(days[-1])}
+    marker = root / "manifest.json"
+    if marker.exists():
+        import json
+        prior = json.loads(marker.read_text())
+        if prior.get("config") != identity:
+            raise ValueError("fixed universe identity changed; choose a new artifact root")
+        members = root / "members.parquet"
+        if members.exists():
+            return {"status": "already_complete", "members": pl.read_parquet(members).height, "id": specification["id"]}
+    atomic_parquet(audit, root / "global_top100_audit.parquet")
+    atomic_parquet(accepted.with_columns(pl.lit(specification["id"]).alias("universe_id")), root / "members.parquet")
+    atomic_parquet(audit.filter(pl.col("selection_status") != "accepted"), root / "exclusions.parquet")
+    write_manifest(root, asset="author_v3_fixed_global_liquidity_universe", config=identity, inputs=files,
+                   rows=accepted.height, first_date=str(days[0]), last_date=str(days[-1]),
+                   extra={"candidate_rows": candidate_count, "excluded_rows": candidate_count - accepted.height,
+                          "members_file": "members.parquet", "audit_file": "global_top100_audit.parquet"})
+    return {"id": specification["id"], "members": accepted.height, "candidates": candidate_count,
+            "endpoint_exclusions": audit.filter(pl.col("selection_status") == "excluded_endpoint_coverage").height,
+            "long_gap_exclusions": audit.filter(pl.col("selection_status") == "excluded_long_internal_gap").height}
+
+
 def build_v3_stock_shards(config: AuthorConfig) -> dict:
     """Repartition interval data once so feature production stays below 8 GiB.
 
@@ -157,6 +257,82 @@ def build_v3_stock_shards(config: AuthorConfig) -> dict:
     stocks = len(list(root.glob("ts_code=*")))
     atomic_json({"identity": identity, "stocks": stocks}, marker)
     return {"stocks": stocks}
+
+
+def build_v3_fixed_observations(config: AuthorConfig, horizon: int, model: str) -> dict:
+    """Run the formal Rust-owned canonical observation producer for fixed81.
+
+    The producer is intentionally all-or-nothing: an incomplete output root
+    cannot be silently resumed or overwritten.  A manifest is written only
+    after the exact member inventory and canonical grids have been validated.
+    """
+    if horizon not in (10, 30, 60):
+        raise ValueError("fixed intraday observations require horizon 10, 30, or 60")
+    specification = config.values["fixed_universe"]
+    fixed_root = config.root / "reference" / "fixed_universe"
+    members_file = fixed_root / "members.parquet"
+    if not members_file.exists():
+        raise FileNotFoundError("freeze the fixed universe before observations")
+    members = pl.read_parquet(members_file).sort("ts_code")["ts_code"].to_list()
+    if len(members) != int(specification["expected_member_count"]) or len(set(members)) != len(members):
+        raise ValueError("fixed-universe member file violates the configured exact inventory")
+    shards = [config.root / "intervals_by_stock" / f"ts_code={code}" for code in members]
+    absent = [path for path in shards if not path.is_dir()]
+    if absent:
+        raise FileNotFoundError(f"fixed-universe stock shard absent: {absent[0]}")
+    output = config.root / "observations_fixed81" / f"horizon={horizon}"
+    manifest = output / "manifest.json"
+    identity = {
+        "protocol": config.values["protocol"],
+        "fixed_universe_id": specification["id"],
+        "horizon_minutes": horizon,
+        "preprocessing": "author_global_ffill_then_full_sample_clip_then_log",
+        "market": "inclusive_equal_weight_fixed_universe_separate_file",
+        "target_policy": config.values["target_policy"],
+    }
+    if manifest.exists():
+        import json
+        previous = json.loads(manifest.read_text())
+        if previous.get("config") != identity:
+            raise ValueError("fixed observation identity changed; choose a new output root")
+        return {"status": "already_complete", "root": str(output), "stocks": len(members), "horizon": horizon}
+    if output.exists():
+        raise ValueError(f"incomplete fixed observation root exists and is intentionally not reused: {output}")
+    binary = config.project / "rust" / "target" / "release" / "intraday-vol-observations-v3-rust"
+    if not binary.is_file():
+        raise FileNotFoundError(f"release Rust producer is missing: {binary}; build it before formal production")
+    subprocess.run([
+        str(binary), "--artifact-root", str(config.root), "--output-root", str(output),
+        "--pool", "fixed", "--fixed-universe", str(members_file), "--horizon", str(horizon), "--model", model,
+    ], check=True)
+    observations = sorted(output.glob("stock=*/observations.parquet"))
+    observed_codes = sorted(path.parent.name.removeprefix("stock=") for path in observations)
+    if observed_codes != members:
+        raise ValueError("Rust fixed observation stock inventory differs from members.parquet")
+    bins = {10: 24, 30: 8, 60: 4}[horizon]
+    calendar = (pl.read_parquet(config.root / "reference" / "trading_calendar.parquet")
+                .filter(pl.col("is_observed_market_day")).sort("trade_date"))
+    expected_rows = calendar.height * bins
+    market = pl.read_parquet(output / "market_observations.parquet")
+    if market.height != expected_rows or market.null_count().sum_horizontal().item() != 0:
+        raise ValueError("fixed market observation grid is incomplete")
+    for path in observations:
+        frame = pl.read_parquet(path, columns=["trade_date", "slot", "ts_code", "is_member"])
+        if frame.height != expected_rows or frame["ts_code"].n_unique() != 1 or not frame["is_member"].all():
+            raise ValueError(f"fixed stock observation contract failed: {path}")
+        expected_slots = np.tile(np.arange(bins, dtype=np.int64), calendar.height)
+        if not np.array_equal(frame["slot"].to_numpy(), expected_slots):
+            raise ValueError(f"fixed stock observation slot grid failed: {path}")
+    inputs = [members_file, config.root / "reference" / "trading_calendar.parquet", binary]
+    shard_files = [file for shard in shards for file in sorted(shard.glob("*.parquet"))]
+    write_manifest(output, asset="author_v3_fixed81_observations", config=identity,
+                   inputs=inputs + shard_files, rows=expected_rows * len(members),
+                   first_date=str(calendar["trade_date"][0]), last_date=str(calendar["trade_date"][-1]),
+                   extra={"stocks": len(members), "rows_per_stock": expected_rows,
+                          "market_rows": expected_rows, "market_file": "market_observations.parquet",
+                          "member_file": str(members_file.relative_to(config.root))})
+    return {"root": str(output), "stocks": len(members), "rows_per_stock": expected_rows,
+            "market_rows": expected_rows, "horizon": horizon}
 
 
 def daily_observations(intervals: pl.DataFrame) -> pl.DataFrame:

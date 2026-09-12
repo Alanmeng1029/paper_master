@@ -7,6 +7,15 @@ protocol: author_code_a_share_v1
 start: '2018-01-02'
 end: '2026-08-28'
 pools: [liquid100, csi300, csi500, union]
+# Fixed A-share baseline chosen from the entire available interval history.
+# This is intentionally a full-sample, non-PIT selection to mirror the paper's
+# fixed-universe design; it is not the later Liquid100 PIT extension.
+fixed_universe:
+  id: a_share_global_liquidity81
+  liquidity_horizon_minutes: 10
+  candidate_count: 100
+  max_internal_missing_days: 20
+  expected_member_count: 81
 horizons: [10, 30, 60]
 lag_days: 20
 epsilon: 1.0e-16

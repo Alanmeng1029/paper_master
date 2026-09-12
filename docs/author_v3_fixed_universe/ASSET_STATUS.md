@@ -7,6 +7,7 @@
 | `artifacts/research_v3_author/intervals` | 已完成、已核验的分钟/区间基础层 | **保留并复用** |
 | `artifacts/research_v3_author/intervals_by_stock` | 已完成的按股票重分区基础层 | **保留并复用** |
 | `reference/trading_calendar.parquet`、`instruments.parquet` | 已完成参考资产 | **保留并复用** |
+| `reference/fixed_universe/*` | 全历史流动性候选、固定 81 成员、剔除审计与 manifest | **正式固定池定义，保留并复用** |
 | `reference/liquid100_monthly.parquet` | 月度、前 60 日选股的 PIT 扩展名单 | 保留；不得作为固定池名单 |
 | `observations_rust` | 动态 Liquid100 试产 observation，市场列依赖动态名单 | 保留作诊断；**不得作为固定池正式输入** |
 | `features_rust` | 动态池 HAR 特征试产 | 保留；**不得作为固定池正式特征** |
@@ -28,4 +29,3 @@
 - Rust `features_v3` 与独立 Python Oracle 已验证作者的 30 分钟 OLS Augmented、
   LASSO、HAR 特征公式与列顺序。该结论只证明特征函数，不能替代固定池的样本验收。
 - 固定池建立后必须重新计算市场序列并重新产生所有正式特征和预测。
-
