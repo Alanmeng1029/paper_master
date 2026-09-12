@@ -15,8 +15,7 @@ from .research_v2 import build_intervals, build_liquid100, build_research_refere
 from .features_v2 import build_features_v2, POOLS
 from .experiments_v2 import run_experiment, summarize_experiments
 from .author_protocol import load_author_config
-from .data_v3 import build_v3_reference, build_v3_intervals, build_v3_liquid100, build_v3_fixed_universe, build_v3_fixed_observations, build_v3_stock_shards, prepare_observations
-from .author_models import run_author_experiment
+from .data_v3 import build_v3_reference, build_v3_intervals, build_v3_liquid100, build_v3_fixed_universe, build_v3_fixed_observations, build_v3_stock_shards
 
 
 def parse_day(value: str) -> date:
@@ -70,16 +69,6 @@ def main() -> None:
     fixed_observations.add_argument("--horizon", type=int, choices=[10, 30, 60], required=True)
     fixed_observations.add_argument("--model", choices=["har", "ols", "lasso", "mlp", "xgboost"], default="ols")
     commands.add_parser("author-v3-shard", help="Repartition v3 intervals by stock within the configured memory budget")
-    prepare_v3 = commands.add_parser("author-v3-prepare", help="Prepare author-protocol observations by stock")
-    prepare_v3.add_argument("--pool", choices=POOLS, required=True)
-    prepare_v3.add_argument("--horizon", type=int, choices=[10, 30, 60, 240], required=True)
-    prepare_v3.add_argument("--model", choices=["har", "ols", "lasso", "mlp", "xgboost", "lstm", "shar", "harq"], required=True)
-    prepare_v3.add_argument("--cutoff", type=parse_day)
-    experiment_v3 = commands.add_parser("author-v3-experiment", help="Run author-protocol OLS/HAR/LASSO walk-forward experiment")
-    experiment_v3.add_argument("--pool", choices=POOLS, required=True)
-    experiment_v3.add_argument("--horizon", type=int, choices=[10, 30, 60, 240], required=True)
-    experiment_v3.add_argument("--model", choices=["har", "ols", "lasso"], required=True)
-    experiment_v3.add_argument("--scheme", choices=["single", "universal", "augmented"], required=True)
     args = parser.parse_args()
     if args.command.startswith("author-v3-"):
         author = load_author_config(args.config)
@@ -89,8 +78,7 @@ def main() -> None:
         elif args.command == "author-v3-fixed-universe": result = build_v3_fixed_universe(author)
         elif args.command == "author-v3-fixed-observations": result = build_v3_fixed_observations(author, args.horizon, args.model)
         elif args.command == "author-v3-shard": result = build_v3_stock_shards(author)
-        elif args.command == "author-v3-prepare": result = prepare_observations(author, args.pool, args.horizon, args.model, cutoff=args.cutoff)
-        else: result = run_author_experiment(author, pool=args.pool, horizon=args.horizon, model=args.model, scheme=args.scheme)
+        else: raise AssertionError(f"unhandled author-v3 command: {args.command}")
         print(json.dumps(result, ensure_ascii=False, default=str))
         return
     settings = load_settings(args.config)

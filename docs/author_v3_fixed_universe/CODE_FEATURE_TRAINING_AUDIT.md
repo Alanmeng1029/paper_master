@@ -61,10 +61,10 @@ A 股市场时钟适配见 [`README.md`](README.md)。本文件只判定当前�
 
 | 资产/入口 | 状态 | 原因 |
 |---|---|---|
-| `observations_rust/` | 诊断保留 | 动态 Liquid100 名单，不是固定 81。 |
-| `features_rust/` | 诊断保留 | 来自动态 observation，且完整宽表不符合新版磁盘策略。 |
-| `experiments_rust/` | 诊断保留 | 输入池和训练来源不受固定成员表约束。 |
-| `prepared/`、`author_models.py` | 隔离的 Python 对照 | 标签过滤与固定池逻辑均不满足正式规则。 |
+| `observations_rust/` | 已删除 | 动态 Liquid100 名单，不是固定 81。 |
+| `features_rust/` | 已删除 | 来自动态 observation，且完整宽表不符合新版磁盘策略。 |
+| `experiments_rust/` | 已删除 | 输入池和训练来源不受固定成员表约束。 |
+| `prepared/`、`author_models.py` | 已删除 | 标签过滤与固定池逻辑均不满足正式规则。 |
 | V2 特征与实验 | 历史记录 | 已确认不等价于作者 v3 特征定义。 |
 
 ## 继续生产前的验收门
