@@ -8,6 +8,7 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 import shutil
+import duckdb
 import numpy as np
 import polars as pl
 
@@ -49,9 +50,11 @@ def build_v3_reference(config: AuthorConfig) -> dict:
     for name in ("membership_intervals.parquet", "instruments.parquet", "trading_calendar.parquet"):
         source = config.path("legacy_reference") / name
         inputs.append(source)
-        if (dest/name).exists() and file_fingerprint([source]) != file_fingerprint([source]):
-            raise ValueError("reference changed")
-        shutil.copyfile(source, dest/name)
+        target = dest / name
+        if target.exists() and target.read_bytes() != source.read_bytes():
+            raise ValueError(f"legacy reference differs from the existing v3 copy: {name}")
+        if not target.exists():
+            shutil.copyfile(source, target)
     membership = pl.read_parquet(dest / "membership_intervals.parquet")
     write_manifest(dest, asset="author_v3_reference", config={"protocol": config.values["protocol"],
                    "membership_status": "unverified_legacy_membership"}, inputs=inputs, rows=membership.height)
@@ -59,14 +62,21 @@ def build_v3_reference(config: AuthorConfig) -> dict:
 
 
 def build_v3_intervals(config: AuthorConfig, start: date, end: date) -> dict:
+    """Migrate the validated V2 interval layer and add author-v3 statistics.
+
+    ``rv_1m`` and the clock keys are copied from the verified base layer rather
+    than silently recomputed.  Raw minute bars are read only to add returns,
+    semi-variances and realised quarticity; the equality check is the migration
+    acceptance gate.
+    """
     ref = config.root / "reference"
     calendar = pl.read_parquet(ref / "trading_calendar.parquet").filter(
         pl.col("is_observed_market_day") & pl.col("trade_date").is_between(start, end)).sort("trade_date")
-    codes = pl.read_parquet(ref / "membership_intervals.parquet")["ts_code"].unique()
+    codes = pl.read_parquet(ref / "membership_intervals.parquet")["ts_code"].unique().to_list()
     count = 0
     for day in calendar["trade_date"]:
-        source = config.path("source_root") / "canonical/minute"
-        inputs = sorted(source.glob(f"year={day:%Y}/month={day:%m}/trade_date={day}/*.parquet"))
+        source_root = config.path("source_root") / "canonical/minute"
+        inputs = sorted(source_root.glob(f"year={day:%Y}/month={day:%m}/trade_date={day}/*.parquet"))
         if not inputs:
             raise FileNotFoundError(f"raw minutes absent for observed trading date {day}")
         dest = config.root / "intervals" / f"year={day.year}" / f"trade_date={day}" / "intervals.parquet"
@@ -78,8 +88,22 @@ def build_v3_intervals(config: AuthorConfig, start: date, end: date) -> dict:
             if json.loads(marker.read_text()) != identity:
                 raise ValueError(f"stale interval checkpoint: {dest}")
             continue
-        bars = pl.read_parquet(inputs, columns=BAR_COLUMNS).filter(pl.col("ts_code").is_in(codes.implode()))
-        result = enriched_intervals(bars, day, float(config.values["epsilon"]))
+        legacy = config.path("legacy_reference").parent / "intervals" / f"year={day.year}" / f"trade_date={day}" / "intervals.parquet"
+        if not legacy.exists():
+            raise FileNotFoundError(f"validated V2 interval partition is absent: {legacy}")
+        bars = pl.read_parquet(inputs, columns=BAR_COLUMNS).filter(pl.col("ts_code").is_in(codes))
+        recomputed = enriched_intervals(bars, day, float(config.values["epsilon"]))
+        keys = ["trade_date", "ts_code", "session", "time_block", "horizon_minutes"]
+        base = pl.read_parquet(legacy).sort(keys)
+        check = (base.select(keys + ["rv_1m", "n_adjacent_returns"])
+                 .join(recomputed.select(keys + ["rv_1m", "n_adjacent_returns"]), on=keys, how="full", coalesce=True,
+                       suffix="_recomputed"))
+        if check.height != base.height or check["rv_1m_recomputed"].null_count() or check["rv_1m"].null_count() or not np.allclose(
+                check["rv_1m"].to_numpy(), check["rv_1m_recomputed"].to_numpy(), rtol=1e-12, atol=1e-18):
+            raise ValueError(f"V2 interval migration parity failed for {day}")
+        extras = recomputed.drop(["rv_1m", "n_adjacent_returns", "n_observed_returns", "is_complete", "log_rv", "is_at_floor",
+                                  "first_minute_index", "last_minute_index", "amount_cny", "volume_share", "origin_minute_index", "target_end_minute_index"])
+        result = base.join(extras, on=keys, how="left", validate="1:1")
         atomic_parquet(result, dest)
         atomic_json(identity, marker)
         count += 1
@@ -100,6 +124,39 @@ def build_v3_liquid100(config: AuthorConfig) -> dict:
     write_manifest(ref / "liquid100_audit", asset="liquid100_month_start_prior60", config={"config": config.fingerprint},
                    inputs=files, rows=out.height)
     return {"months": out["month"].n_unique(), "rows": out.height}
+
+
+def build_v3_stock_shards(config: AuthorConfig) -> dict:
+    """Repartition interval data once so feature production stays below 8 GiB.
+
+    DuckDB executes the scan out of core and each output partition is a single
+    stock's complete history.  It is a v3 structural asset, not a second
+    research result; the manifest binds it to the date-partition input.
+    """
+    files = sorted((config.root / "intervals").glob("year=*/trade_date=*/intervals.parquet"))
+    if not files:
+        raise FileNotFoundError("build v3 intervals first")
+    root = config.root / "intervals_by_stock"
+    marker = root / "manifest.json"
+    identity = {"input": file_fingerprint(files), "config": config.fingerprint, "columns": "all_v3_interval_columns"}
+    if marker.exists():
+        import json
+        previous = json.loads(marker.read_text())
+        if previous["identity"] != identity:
+            raise ValueError("stock shards are stale; choose a fresh v3 artifact root")
+        return {"status": "already_complete", "stocks": previous["stocks"]}
+    quoted = ", ".join("'" + str(p).replace("'", "''") + "'" for p in files)
+    db = duckdb.connect()
+    try:
+        db.execute(f"SET threads TO {int(config.values['runtime']['threads'])}")
+        db.execute(f"SET memory_limit TO '{int(config.values['runtime']['max_memory_gib']) - 1}GB'")
+        target = str(root).replace("'", "''")
+        db.execute(f"COPY (SELECT * FROM read_parquet([{quoted}], hive_partitioning=false)) TO '{target}' (FORMAT PARQUET, COMPRESSION ZSTD, PARTITION_BY (ts_code))")
+    finally:
+        db.close()
+    stocks = len(list(root.glob("ts_code=*")))
+    atomic_json({"identity": identity, "stocks": stocks}, marker)
+    return {"stocks": stocks}
 
 
 def daily_observations(intervals: pl.DataFrame) -> pl.DataFrame:
@@ -124,9 +181,10 @@ def prepare_observations(config: AuthorConfig, pool: str, horizon: int, model: s
     if config.values["preprocessing"] == "causal_train" and cutoff is None:
         raise ValueError("causal_train requires an explicit training cutoff and separate output version")
     root = config.root
-    files = sorted((root / "intervals").glob("year=*/trade_date=*/intervals.parquet"))
-    if not files:
-        raise FileNotFoundError("v3 enriched interval files are missing")
+    shard_root = root / "intervals_by_stock"
+    stock_dirs = sorted(shard_root.glob("ts_code=*"))
+    if not stock_dirs:
+        raise FileNotFoundError("build author-v3 stock shards first; whole-panel collection exceeds the 8 GiB budget")
     ref = root / "reference"
     calendar = (pl.read_parquet(ref / "trading_calendar.parquet")
                 .filter(pl.col("is_observed_market_day") & pl.col("trade_date").is_between(
@@ -134,22 +192,17 @@ def prepare_observations(config: AuthorConfig, pool: str, horizon: int, model: s
                 .select("trade_date").sort("trade_date"))
     members = pl.read_parquet(ref / "membership_intervals.parquet")
     read_horizon = 10 if horizon == 240 else horizon
-    panel = pl.scan_parquet(files).filter(pl.col("horizon_minutes") == read_horizon).collect()
-    panel = panel.join(calendar, on="trade_date")
-    if panel.unique(["ts_code", "trade_date", "session", "time_block"]).height != panel.height:
-        raise ValueError("duplicate interval keys")
-    daily = daily_observations(panel)
     n = bins_per_day(horizon)
     if horizon == 240:
         panel = daily.with_columns(pl.lit("DAY").alias("session"), pl.lit(0).cast(pl.Int16).alias("time_block"),
                                    pl.lit(240).alias("horizon_minutes"))
     if pool == "liquid100":
         monthly = pl.read_parquet(ref / "liquid100_monthly.parquet").select("month", "ts_code")
-        membership_grid = (calendar.join(panel.select("ts_code").unique(), how="cross")
+        available = pl.DataFrame({"ts_code": [x.name.removeprefix("ts_code=") for x in stock_dirs]})
+        membership_grid = (calendar.join(available, how="cross")
                            .with_columns(pl.col("trade_date").dt.truncate("1mo").alias("month"))
                            .join(monthly, on=["month", "ts_code"]).select("trade_date", "ts_code").unique())
     else:
-        membership_grid = _pool_rows(panel, members, pool).select("trade_date", "ts_code").unique()
         # Use calendar/reference eligibility, even when the member has no bars that day.
         selected = members if pool == "union" else members.filter(pl.col("index_code") == {"csi300": "000300.SH", "csi500": "000905.SH"}[pool])
         membership_grid = (calendar.join(selected, how="cross")
@@ -162,7 +215,7 @@ def prepare_observations(config: AuthorConfig, pool: str, horizon: int, model: s
     output = root / "prepared" / f"pool={pool}" / f"horizon={horizon}" / f"model={model}"
     output.mkdir(parents=True, exist_ok=True)
     identity = {"config": config.fingerprint, "model": model, "pool": pool, "horizon": horizon, "cutoff": str(cutoff),
-                "input": file_fingerprint(files + list(ref.glob("*.parquet"))), "code": file_fingerprint([Path(__file__), Path(__file__).with_name('author_protocol.py')])}
+                "input": file_fingerprint(list(shard_root.rglob("*.parquet")) + list(ref.glob("*.parquet"))), "code": file_fingerprint([Path(__file__), Path(__file__).with_name('author_protocol.py')])}
     marker = output / "manifest.json"
     if marker.exists():
         import json
@@ -175,7 +228,17 @@ def prepare_observations(config: AuthorConfig, pool: str, horizon: int, model: s
     expected_by_day = membership_grid.group_by("trade_date").len().rename({"len": "expected_member_n"})
     expected = grid.join(expected_by_day, on="trade_date", how="left")["expected_member_n"].fill_null(0).to_numpy()
     outputs = []
-    for (code,), group in panel.partition_by("ts_code", as_dict=True).items():
+    for stock_dir in stock_dirs:
+        code = stock_dir.name.removeprefix("ts_code=")
+        source_files = sorted(stock_dir.glob("*.parquet"))
+        if not source_files:
+            continue
+        group = pl.read_parquet(source_files).filter(pl.col("horizon_minutes") == read_horizon)
+        if "ts_code" not in group.columns:
+            group = group.with_columns(pl.lit(code).alias("ts_code"))
+        if group.unique(["trade_date", "session", "time_block"]).height != group.height:
+            raise ValueError(f"duplicate interval keys for {code}")
+        daily = daily_observations(group)
         # Histories for this stock include dates before pool entry.
         obs = grid.join(group.drop("ts_code"), on=["trade_date", "session", "time_block"], how="left", validate="1:1")
         if obs.height != grid.height:
@@ -192,7 +255,7 @@ def prepare_observations(config: AuthorConfig, pool: str, horizon: int, model: s
         valid = np.isfinite(log) & eligible
         market_sum += np.where(valid, log, 0)
         market_n += valid
-        own_daily = daily.filter(pl.col("ts_code") == code).select(
+        own_daily = daily.select(
             "trade_date", *[pl.when(pl.col("structural_complete")).then(pl.col(c)).otherwise(None).alias("day_"+c)
                             for c in ("rv_1m", "rv_positive", "rv_negative", "rq")])
         day_columns = grid.join(own_daily, on="trade_date", how="left")
@@ -207,7 +270,7 @@ def prepare_observations(config: AuthorConfig, pool: str, horizon: int, model: s
         atomic_parquet(data, dest)
         atomic_json({"vol_bounds": bounds, "return_bounds": ret_bounds, "missing_before_fill": int((~structural).sum()),
                      "preprocessing": config.values["preprocessing"], "retrospective": cutoff is None,
-                     "return_definition": "sum of adjacent within-session minute log returns; author CSV units unavailable"}, dest.with_suffix("json"))
+                     "return_definition": "sum of adjacent within-session minute log returns; author CSV units unavailable"}, dest.with_suffix(".json"))
         outputs.append(dest)
     inclusive = np.divide(market_sum, market_n, out=np.full(grid.height, np.nan), where=market_n>0)
     coverage = np.divide(market_n, expected, out=np.zeros(grid.height), where=expected>0)

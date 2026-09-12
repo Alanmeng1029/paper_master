@@ -1,5 +1,8 @@
 # Generated research assets: source data remains outside this repository.
 artifacts/**/*.parquet
+# Current production data, checkpoints, manifests and reports are reproducible
+# local assets.  The source/configuration/asset inventory are versioned instead.
+artifacts/research_v3_author/
 artifacts/**/single_checkpoints/
 artifacts/**/models/
 artifacts/**/checkpoints/

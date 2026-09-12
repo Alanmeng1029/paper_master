@@ -23,7 +23,7 @@ def stock_equal_summary(frame: pl.DataFrame | pl.LazyFrame, groups: list[str] = 
     return (frame.group_by(groups + ["ts_code"])
             .agg(pl.len().alias("n"), pl.col("log_mse").mean(), pl.col("qlike").mean())
             .group_by(groups).agg(pl.col("n").sum(), pl.len().alias("symbols"),
-                                  pl.col("log_mse").mean(), pl.col("qlike").mean())
+                                  pl.col("log_mse").mean(), pl.col("qlike").mean()))
 
 
 def align_predictions(frames: dict[str, pl.DataFrame], *, intersection: bool = False) -> tuple[pl.DataFrame, dict]:

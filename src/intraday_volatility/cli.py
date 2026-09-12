@@ -14,6 +14,9 @@ from .rv import build_rv
 from .research_v2 import build_intervals, build_liquid100, build_research_reference
 from .features_v2 import build_features_v2, POOLS
 from .experiments_v2 import run_experiment, summarize_experiments
+from .author_protocol import load_author_config
+from .data_v3 import build_v3_reference, build_v3_intervals, build_v3_liquid100, build_v3_stock_shards, prepare_observations
+from .author_models import run_author_experiment
 
 
 def parse_day(value: str) -> date:
@@ -57,7 +60,33 @@ def main() -> None:
     experiment_v2.add_argument("--test-year", type=int, choices=[2022, 2023, 2024, 2025, 2026], required=True)
     experiment_v2.add_argument("--feature-source", type=Path, help="Use a parity-validated Rust feature parquet")
     commands.add_parser("research-v2-summary", help="Write a combined v2 experiment CSV summary")
+    reference_v3 = commands.add_parser("author-v3-reference", help="Copy and fingerprint reusable reference assets")
+    intervals_v3 = commands.add_parser("author-v3-intervals", help="Migrate validated interval RV and add v3 statistics")
+    intervals_v3.add_argument("--start", type=parse_day, required=True)
+    intervals_v3.add_argument("--end", type=parse_day, required=True)
+    commands.add_parser("author-v3-liquid100", help="Build the month-start prior-60-day Liquid100 pool")
+    commands.add_parser("author-v3-shard", help="Repartition v3 intervals by stock within the configured memory budget")
+    prepare_v3 = commands.add_parser("author-v3-prepare", help="Prepare author-protocol observations by stock")
+    prepare_v3.add_argument("--pool", choices=POOLS, required=True)
+    prepare_v3.add_argument("--horizon", type=int, choices=[10, 30, 60, 240], required=True)
+    prepare_v3.add_argument("--model", choices=["har", "ols", "lasso", "mlp", "xgboost", "lstm", "shar", "harq"], required=True)
+    prepare_v3.add_argument("--cutoff", type=parse_day)
+    experiment_v3 = commands.add_parser("author-v3-experiment", help="Run author-protocol OLS/HAR/LASSO walk-forward experiment")
+    experiment_v3.add_argument("--pool", choices=POOLS, required=True)
+    experiment_v3.add_argument("--horizon", type=int, choices=[10, 30, 60, 240], required=True)
+    experiment_v3.add_argument("--model", choices=["har", "ols", "lasso"], required=True)
+    experiment_v3.add_argument("--scheme", choices=["single", "universal", "augmented"], required=True)
     args = parser.parse_args()
+    if args.command.startswith("author-v3-"):
+        author = load_author_config(args.config)
+        if args.command == "author-v3-reference": result = build_v3_reference(author)
+        elif args.command == "author-v3-intervals": result = build_v3_intervals(author, args.start, args.end)
+        elif args.command == "author-v3-liquid100": result = build_v3_liquid100(author)
+        elif args.command == "author-v3-shard": result = build_v3_stock_shards(author)
+        elif args.command == "author-v3-prepare": result = prepare_observations(author, args.pool, args.horizon, args.model, cutoff=args.cutoff)
+        else: result = run_author_experiment(author, pool=args.pool, horizon=args.horizon, model=args.model, scheme=args.scheme)
+        print(json.dumps(result, ensure_ascii=False, default=str))
+        return
     settings = load_settings(args.config)
     if args.command == "reference": result = build_reference(settings)
     elif args.command == "rv": result = build_rv(settings, args.start, args.end, replace=args.replace)
@@ -71,3 +100,7 @@ def main() -> None:
     elif args.command == "research-v2-experiment": result = run_experiment(settings, pool=args.pool, horizon=args.horizon, model=args.model, scheme=args.scheme, test_year=args.test_year, feature_source=str(args.feature_source) if args.feature_source else None)
     else: result = summarize_experiments(settings)
     print(json.dumps(result, ensure_ascii=False, default=str))
+
+
+if __name__ == "__main__":
+    main()
