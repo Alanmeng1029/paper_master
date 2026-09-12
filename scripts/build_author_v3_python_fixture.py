@@ -13,8 +13,10 @@ p.add_argument("--scheme", choices=["single","universal","augmented"], default="
 a = p.parse_args()
 f = pl.read_parquet(a.input).sort(["trade_date", "slot"])
 x = reference_features(f["log_rv"].to_numpy(), f["market_log_rv"].to_numpy(), f["return"].to_numpy(), a.horizon, a.model, a.scheme == "augmented")
-y = np.full(f.height, np.nan); y[:-1] = np.where(f["is_observed"].to_numpy()[1:], f["log_rv"].to_numpy()[1:], np.nan)
-keep = f["is_observed"].to_numpy() & np.isfinite(y) & np.isfinite(x).all(axis=1)
+y = np.full(f.height, np.nan); y[:-1] = f["log_rv"].to_numpy()[1:]
+# Match the author scripts: ffill is completed before target.shift(-1), so
+# original source completeness is retained only as an audit column.
+keep = np.isfinite(y) & np.isfinite(x).all(axis=1)
 out = f.filter(pl.Series(keep)).select("trade_date","ts_code","session","time_block","is_member").with_columns(pl.Series("target_log_rv", y[keep]))
 out = out.with_columns([pl.Series(f"f_{i:04}", x[keep, i]) for i in range(x.shape[1])])
 a.output.parent.mkdir(parents=True, exist_ok=True); out.write_parquet(a.output, compression="zstd")
