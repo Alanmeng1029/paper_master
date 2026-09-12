@@ -4,6 +4,10 @@ source_root: /Users/alanmxy/Documents/Quant_Alpha/A_stock_database/lake
 artifact_root: artifacts/research_v3_author
 legacy_reference: artifacts/research_v2/reference
 protocol: author_code_a_share_v1
+fixed_observation_directory: observations_fixed81_zero_flags
+fixed_experiment_directory: experiments_fixed81_zero_filtered
+# User-approved A-share adaptation; never remove rows before lag/target pairing.
+zero_rv_policy: origin-and-target
 start: '2018-01-02'
 end: '2026-08-28'
 pools: [liquid100, csi300, csi500, union]

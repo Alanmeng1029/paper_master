@@ -304,6 +304,7 @@ fn observation_schema() -> Arc<Schema> {
         Field::new("return", DataType::Float64, true),
         Field::new("is_member", DataType::Boolean, false),
         Field::new("is_observed", DataType::Boolean, false),
+        Field::new("rv_zero_before_clip", DataType::Boolean, false),
     ]))
 }
 fn market_schema() -> Arc<Schema> {
@@ -324,6 +325,7 @@ fn write(
     ret: &[f64],
     member: &[bool],
     obs: &[bool],
+    zero: &[bool],
 ) -> Result<()> {
     let mut d = vec![];
     let mut sl = vec![];
@@ -351,6 +353,7 @@ fn write(
             Arc::new(Float64Array::from(ret.to_vec())),
             Arc::new(BooleanArray::from(member.to_vec())),
             Arc::new(BooleanArray::from(obs.to_vec())),
+            Arc::new(BooleanArray::from(zero.to_vec())),
         ],
     )?;
     fs::create_dir_all(path.parent().context("parent")?)?;
@@ -469,6 +472,9 @@ fn main() -> Result<()> {
                 ob[k] = true
             }
         }
+        // Flag the author-forward-filled level BEFORE clipping can lift zeros.
+        let rv = transform(rv, false);
+        let zero: Vec<bool> = rv.iter().map(|x| *x == 0.0).collect();
         let rv = transform(rv, true);
         let re = transform(re, true);
         let own = rv
@@ -504,6 +510,7 @@ fn main() -> Result<()> {
             &re,
             &me,
             &ob,
+            &zero,
         )?;
     }
     let market = (0..size)

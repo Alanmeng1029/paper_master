@@ -9,7 +9,6 @@ from datetime import date
 from pathlib import Path
 import shutil
 import subprocess
-import duckdb
 import numpy as np
 import polars as pl
 
@@ -246,6 +245,7 @@ def build_v3_stock_shards(config: AuthorConfig) -> dict:
             raise ValueError("stock shards are stale; choose a fresh v3 artifact root")
         return {"status": "already_complete", "stocks": previous["stocks"]}
     quoted = ", ".join("'" + str(p).replace("'", "''") + "'" for p in files)
+    import duckdb
     db = duckdb.connect()
     try:
         db.execute(f"SET threads TO {int(config.values['runtime']['threads'])}")
@@ -280,7 +280,7 @@ def build_v3_fixed_observations(config: AuthorConfig, horizon: int, model: str) 
     absent = [path for path in shards if not path.is_dir()]
     if absent:
         raise FileNotFoundError(f"fixed-universe stock shard absent: {absent[0]}")
-    output = config.root / "observations_fixed81" / f"horizon={horizon}"
+    output = config.root / config.values.get("fixed_observation_directory", "observations_fixed81") / f"horizon={horizon}"
     manifest = output / "manifest.json"
     identity = {
         "protocol": config.values["protocol"],
@@ -289,6 +289,7 @@ def build_v3_fixed_observations(config: AuthorConfig, horizon: int, model: str) 
         "preprocessing": "author_global_ffill_then_full_sample_clip_then_log",
         "market": "inclusive_equal_weight_fixed_universe_separate_file",
         "target_policy": config.values["target_policy"],
+        "zero_flag": "author_ffill_rv_equals_zero_before_clip_v1",
     }
     if manifest.exists():
         import json
@@ -317,7 +318,9 @@ def build_v3_fixed_observations(config: AuthorConfig, horizon: int, model: str) 
     if market.height != expected_rows or market.null_count().sum_horizontal().item() != 0:
         raise ValueError("fixed market observation grid is incomplete")
     for path in observations:
-        frame = pl.read_parquet(path, columns=["trade_date", "slot", "ts_code", "is_member"])
+        frame = pl.read_parquet(path, columns=["trade_date", "slot", "ts_code", "is_member", "rv_zero_before_clip"])
+        if frame["rv_zero_before_clip"].dtype != pl.Boolean or frame["rv_zero_before_clip"].null_count():
+            raise ValueError(f"invalid zero flags: {path}")
         if frame.height != expected_rows or frame["ts_code"].n_unique() != 1 or not frame["is_member"].all():
             raise ValueError(f"fixed stock observation contract failed: {path}")
         expected_slots = np.tile(np.arange(bins, dtype=np.int64), calendar.height)

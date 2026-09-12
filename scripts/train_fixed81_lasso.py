@@ -41,7 +41,9 @@ def main():
     project = args.config.resolve().parent.parent
     cfg = yaml.safe_load(args.config.read_text())
     root = project / cfg['artifact_root']
-    obs = root / 'observations_fixed81/horizon=30'
+    obs = root / cfg.get('fixed_observation_directory', 'observations_fixed81') / 'horizon=30'
+    zero_policy = cfg.get('zero_rv_policy', 'retain')
+    if zero_policy not in ('retain', 'origin-and-target'): raise ValueError('unsupported zero policy')
     members_file = root / 'reference/fixed_universe/members.parquet'
     members = pl.read_parquet(members_file)['ts_code'].sort().to_list()
     inventory = sorted(path.parent.name[6:] for path in obs.glob('stock=*/observations.parquet'))
@@ -60,9 +62,10 @@ def main():
         print({'model':'lasso','scheme':args.scheme,'stocks':len(codes),'windows':len(starts),
                'first_origin':str(calendar[first]),'train_rows_per_stock':8*int(cfg['lasso_train_days']),
                'temporary_X_bytes':8*320*8*int(cfg['lasso_train_days'])*(1 if args.scheme=='single' else len(codes)),
-               'full_prediction_rows':((len(calendar)-first)*8-1)*len(codes)})
+               'unfiltered_prediction_rows_upper_bound':((len(calendar)-first)*8-1)*len(codes),
+               'zero_rv_policy':zero_policy})
         return
-    destination = args.output_root or root / f'experiments_fixed81_reviewed/horizon=30/model=lasso/scheme={args.scheme}'
+    destination = args.output_root or root / cfg.get('fixed_experiment_directory', 'experiments_fixed81_reviewed') / f'horizon=30/model=lasso/scheme={args.scheme}'
     if destination.exists(): raise ValueError(f'existing run cannot be overwritten: {destination}')
     destination.mkdir(parents=True)
     inputs = [args.config.resolve(),Path(__file__).resolve(),project/'src/intraday_volatility/fixed81_contract.py',binary,market,members_file,*[obs/f'stock={code}/observations.parquet' for code in members]]
@@ -71,7 +74,13 @@ def main():
     started = time.perf_counter()
     width, bins = 320, 8
     columns = [f'f_{i:04}' for i in range(width)]
-    all_predictions, audits = [], []
+    all_predictions, audits, sample_audit = [], [], []
+    def eligible(frame, window, split):
+        selected=frame.filter(pl.col('sample_eligible'))
+        if not selected.height: raise ValueError(f'empty eligible {split}')
+        sample_audit.append({'window':window,'split':split,'ts_code':frame['ts_code'][0],
+                             'grid_rows':frame.height,'retained':selected.height,'excluded':frame.height-selected.height})
+        return selected
     first = 20 + int(cfg['initial_train_days'])
     for window,end in enumerate(range(first,len(calendar),int(cfg['lasso_update_days']))):
         if args.max_windows is not None and window >= args.max_windows: break
@@ -85,20 +94,30 @@ def main():
             tmp=Path(tmp_name)
             def feature(code):
                 output=tmp/'features.parquet'
-                subprocess.run([str(binary),'--input',str(obs/f'stock={code}/observations.parquet'),'--market-input',str(market),'--output',str(output),'--horizon','30','--model','lasso','--scheme','universal'],check=True,capture_output=True)
+                subprocess.run([str(binary),'--input',str(obs/f'stock={code}/observations.parquet'),'--market-input',str(market),'--output',str(output),'--horizon','30','--model','lasso','--scheme','universal','--zero-policy',zero_policy],check=True,capture_output=True)
                 frame=pl.read_parquet(output)
                 output.unlink()
                 validate_features(frame,code,calendar,bins,columns)
                 return frame
             for group in groups:
-                shape=(ntrain*len(group),width)
-                x=np.memmap(tmp/'train.bin',dtype='float64',mode='w+',shape=shape,order='F')
-                y=np.empty(shape[0],dtype='float64')
-                for stock_i,code in enumerate(group):
+                # Cache only this fitting slice; variable eligible counts determine
+                # allocation. No all-stock full-history feature table is retained.
+                retained=0
+                for code in group:
                     frame=feature(code)
                     train=frame.filter((pl.col('trade_date')>=calendar[start])&(pl.col('trade_date')<calendar[end]))
                     if train.height!=ntrain: raise ValueError('incomplete LASSO training window')
-                    sl=slice(stock_i*ntrain,(stock_i+1)*ntrain)
+                    train=eligible(train,window,'train')
+                    train.select(columns+['target_log_rv']).write_parquet(tmp/f'{code}.parquet')
+                    retained+=train.height
+                shape=(retained,width)
+                x=np.memmap(tmp/'train.bin',dtype='float64',mode='w+',shape=shape,order='F')
+                y=np.empty(shape[0],dtype='float64')
+                offset=0
+                for code in group:
+                    train=pl.read_parquet(tmp/f'{code}.parquet')
+                    (tmp/f'{code}.parquet').unlink()
+                    sl=slice(offset,offset+train.height); offset+=train.height
                     x[sl]=train.select(columns).to_numpy(); y[sl]=train['target_log_rv'].to_numpy()
                 x.flush()
                 estimator=Lasso(alpha=float(cfg['lasso_alpha']),tol=float(cfg['lasso_tol']),max_iter=int(cfg['lasso_max_iter']),copy_X=False)
@@ -115,6 +134,7 @@ def main():
                     test=frame.filter(pl.col('trade_date')>=calendar[end])
                     if finish<len(calendar): test=test.filter(pl.col('trade_date')<calendar[finish])
                     if test.height!=ntest: raise ValueError('incomplete LASSO test window')
+                    test=eligible(test,window,'test')
                     pred=estimator.predict(test.select(columns).to_numpy())
                     if not np.isfinite(pred).all(): raise ValueError('nonfinite LASSO predictions')
                     window_predictions.append(test.select('ts_code','trade_date','target_trade_date','session','time_block','target_log_rv').with_columns(pl.Series('prediction_log_rv',pred),pl.lit(window).alias('window')))
@@ -132,7 +152,8 @@ def main():
         if hashlib.sha256(Path(path).read_bytes()).hexdigest()!=digest: raise ValueError(f'input changed during run: {path}')
     atomic_parquet(result,destination/'predictions.parquet')
     atomic_json(audits,destination/'window_audit.json')
-    atomic_json({'model':'lasso','scheme':args.scheme,'horizon':30,'fixed_members':len(codes),'bounded':bounded,'rows':result.height,'windows':len(audits),'seconds':time.perf_counter()-started,'peak_rss_bytes':resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,'author_parameters':{'alpha':cfg['lasso_alpha'],'tol':cfg['lasso_tol'],'rolling_days':cfg['lasso_train_days'],'update_days':cfg['lasso_update_days']},'preprocessing':'author full-sample clipping; zeros retained','content_hashes':hashes},destination/'manifest.json')
+    atomic_json({'zero_rv_policy':zero_policy,'zero_flag':'author_ffill_rv_equals_zero_before_clip_v1','author_deviation':zero_policy!='retain','splits':sample_audit},destination/'sample_audit.json')
+    atomic_json({'model':'lasso','scheme':args.scheme,'horizon':30,'fixed_members':len(codes),'bounded':bounded,'rows':result.height,'windows':len(audits),'seconds':time.perf_counter()-started,'peak_rss_bytes':resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,'author_parameters':{'alpha':cfg['lasso_alpha'],'tol':cfg['lasso_tol'],'rolling_days':cfg['lasso_train_days'],'update_days':cfg['lasso_update_days']},'preprocessing':'author full-sample clipping','zero_rv_policy':zero_policy,'author_deviation':zero_policy!='retain','content_hashes':hashes},destination/'manifest.json')
     atomic_json({'status':'complete'},destination/'run.json')
     print({'rows':result.height,'seconds':time.perf_counter()-started},flush=True)
 

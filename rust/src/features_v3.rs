@@ -5,9 +5,7 @@
 //! for bit before the equivalent all-Rust observation producer replaces that
 //! fixture in production.
 use anyhow::{Context, Result};
-// Zero-RV policy is under review; tests compile the selectable mask contract.
-// Production still uses the existing author mask until the policy is selected.
-#[cfg(test)]
+// Eligibility never changes the observation clock or the feature values.
 mod sample_policy;
 use arrow::array::{
     Array, ArrayRef, BooleanArray, Date32Array, Float64Array, Int16Array, StringArray,
@@ -40,6 +38,8 @@ struct Args {
     /// omit this and retain their legacy embedded market column.
     #[arg(long)]
     market_input: Option<PathBuf>,
+    #[arg(long, default_value = "retain", value_parser = ["retain", "origin-and-target"])]
+    zero_policy: String,
 }
 fn f(b: &RecordBatch, n: &str) -> Result<Float64Array> {
     let x = cast(
@@ -136,6 +136,7 @@ fn main() -> Result<()> {
     let mut own = vec![];
     let mut market = vec![];
     let mut ret = vec![];
+    let mut zero = vec![];
     for b in rd {
         let b = b?;
         let d = datea(&b, "trade_date")?;
@@ -151,6 +152,11 @@ fn main() -> Result<()> {
             .map(|_| f(&b, "market_log_rv"))
             .transpose()?;
         let r = f(&b, "return")?;
+        let z = if a.zero_policy == "origin-and-target" {
+            let values = boola(&b, "rv_zero_before_clip")?;
+            anyhow::ensure!(values.null_count() == 0, "null zero flags");
+            Some(values)
+        } else { None };
         for i in 0..b.num_rows() {
             day.push(d.value(i));
             slot.push(sl.value(i));
@@ -162,6 +168,7 @@ fn main() -> Result<()> {
             own.push(o.value(i));
             market.push(m.as_ref().map(|values| values.value(i)).unwrap_or(f64::NAN));
             ret.push(r.value(i));
+            zero.push(z.as_ref().is_some_and(|values| values.value(i)));
         }
     }
     if own.is_empty() {
@@ -284,6 +291,10 @@ fn main() -> Result<()> {
         features.push(x);
     }
     let width = features.first().map(|x| x.len()).unwrap_or(0);
+    let eligible = sample_policy::sample_mask(&zero, 1,
+        if a.zero_policy == "origin-and-target" { sample_policy::ZeroPolicy::OriginAndTarget }
+        else { sample_policy::ZeroPolicy::Retain })?;
+    let mut oe = vec![];
     let mut od = vec![];
     let mut ot = vec![];
     let mut oc = vec![];
@@ -301,6 +312,7 @@ fn main() -> Result<()> {
             ob.push(block[i]);
             om.push(member[i]);
             oy.push(target[i]);
+            oe.push(eligible[i]);
             for j in 0..width {
                 cols[j].push(features[i][j]);
             }
@@ -314,6 +326,7 @@ fn main() -> Result<()> {
         Field::new("time_block", DataType::Int16, false),
         Field::new("is_member", DataType::Boolean, false),
         Field::new("target_log_rv", DataType::Float64, false),
+        Field::new("sample_eligible", DataType::Boolean, false),
     ];
     for j in 0..width {
         fields.push(Field::new(format!("f_{j:04}"), DataType::Float64, false));
@@ -326,6 +339,7 @@ fn main() -> Result<()> {
         Arc::new(Int16Array::from(ob)),
         Arc::new(BooleanArray::from(om)),
         Arc::new(Float64Array::from(oy)),
+        Arc::new(BooleanArray::from(oe)),
     ];
     for c in cols {
         arrays.push(Arc::new(Float64Array::from(c)));
