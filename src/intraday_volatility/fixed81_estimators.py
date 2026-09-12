@@ -1,0 +1,127 @@
+"""Author neural architecture and training-only normalization primitives.
+
+The sample eligibility policy belongs to the Rust sample contract, not here.
+"""
+import numpy as np
+import torch
+from torch import nn
+from torch.utils.data import Dataset, DataLoader
+from copy import deepcopy
+
+
+def author_mlp(input_size: int) -> nn.Module:
+    if input_size < 1:
+        raise ValueError('positive input width required')
+    return nn.Sequential(
+        nn.Linear(input_size, 128),
+        nn.BatchNorm1d(128, eps=0.8),
+        nn.LeakyReLU(0.2, inplace=True),
+        nn.Linear(128, 32),
+        nn.BatchNorm1d(32, eps=0.8),
+        nn.LeakyReLU(0.2, inplace=True),
+        nn.Linear(32, 1),
+    )
+
+
+class AuthorNormalization:
+    """Population variance along training rows, as hf_dnn.mean_var.
+
+    Constant features are an explicit error: do not silently insert a scaling
+    epsilon absent from the author implementation.
+    """
+    def __init__(self, training: np.ndarray):
+        self.mean = np.mean(training, axis=0)
+        self.variance = np.var(training, axis=0)
+        if not np.isfinite(self.mean).all() or not np.isfinite(self.variance).all() or (self.variance <= 0).any():
+            raise ValueError('nonfinite or zero training variance')
+
+    def transform(self, values):
+        return (values-self.mean)/np.sqrt(self.variance)
+
+    def inverse(self, values):
+        return values*np.sqrt(self.variance)+self.mean
+
+
+class BestValidationWeights:
+    """Patience-based best-weight restoration; author helper is not distributed.
+
+    Equal loss does not count as improvement. This explicit tie policy is an
+    implementation adaptation and must be recorded, not claimed byte-identical
+    to the unavailable pytorchtools.EarlyStopping dependency.
+    """
+    def __init__(self, patience=10):
+        if patience < 1: raise ValueError('positive patience required')
+        self.patience=patience
+        self.best_loss=float('inf')
+        self.best_epoch=None
+        self.weights=None
+        self.nonimproving=0
+
+    def update(self, loss, model, epoch):
+        if not np.isfinite(loss): raise ValueError('nonfinite validation loss')
+        if loss < self.best_loss:
+            self.best_loss=float(loss)
+            self.best_epoch=epoch
+            self.weights=deepcopy(model.state_dict())
+            self.nonimproving=0
+        else:
+            self.nonimproving+=1
+        return self.nonimproving >= self.patience
+
+    def restore(self, model):
+        if self.weights is None: raise ValueError('no validated weights')
+        model.load_state_dict(self.weights)
+
+
+class NormalizedRows(Dataset):
+    """Normalize float64 Rust batches per row without copying a whole memmap."""
+    def __init__(self, x, y, x_stats, y_stats):
+        if len(x)!=len(y): raise ValueError('X/y row mismatch')
+        self.x,self.y,self.x_stats,self.y_stats=x,y,x_stats,y_stats
+
+    def __len__(self): return len(self.y)
+
+    def __getitem__(self, index):
+        return (np.asarray(self.x_stats.transform(self.x[index]),dtype=np.float32),
+                np.asarray(self.y_stats.transform(self.y[index]),dtype=np.float32))
+
+
+def fit_author_mlp(train_x,train_y,valid_x,valid_y,*,seed=42,epochs=200,batch_size=1024,patience=10,learning_rate=.001):
+    """Fit only training rows; validate each epoch and restore best weights.
+
+    Validation is evaluated in bounded batches with sample-weighted MSE, an
+    execution adaptation of the author's single validation batch. No refit.
+    Input split and sample policy are the caller's responsibility.
+    """
+    if min(len(train_y),len(valid_y),epochs,batch_size)<1: raise ValueError('empty fit or invalid limits')
+    if batch_size<2 or len(train_y)%batch_size==1:
+        raise ValueError('BatchNorm singleton last batch; explicit batching adaptation required')
+    torch.manual_seed(seed)
+    x_stats=AuthorNormalization(train_x)
+    y_stats=AuthorNormalization(train_y)
+    train=DataLoader(NormalizedRows(train_x,train_y,x_stats,y_stats),batch_size=batch_size,shuffle=True)
+    validation=DataLoader(NormalizedRows(valid_x,valid_y,x_stats,y_stats),batch_size=batch_size,shuffle=False)
+    model=author_mlp(train_x.shape[1])
+    optimizer=torch.optim.Adam(model.parameters(),lr=learning_rate,eps=1e-8)
+    stopping=BestValidationWeights(patience)
+    history=[]
+    for epoch in range(epochs):
+        model.train()
+        for x,y in train:
+            optimizer.zero_grad()
+            loss=nn.functional.mse_loss(model(x).view(-1),y.view(-1))
+            if not torch.isfinite(loss): raise ValueError('nonfinite training loss')
+            loss.backward(); optimizer.step()
+        model.eval(); total=0.; n=0
+        with torch.no_grad():
+            for x,y in validation:
+                total+=nn.functional.mse_loss(model(x).view(-1),y.view(-1),reduction='sum').item()
+                n+=len(y)
+        loss=total/n
+        history.append({'epoch':epoch,'validation_mse_standardized':loss})
+        if stopping.update(loss,model,epoch): break
+    stopping.restore(model); model.eval()
+    return model,x_stats,y_stats,{'epochs':history,'best_epoch':stopping.best_epoch,
+        'best_validation_loss':stopping.best_loss,'refit':False,
+        'early_stop_tie_policy':'strict improvement; unavailable author helper',
+        'validation_execution':'bounded batches with sample-weighted MSE'}

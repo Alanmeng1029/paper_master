@@ -1,0 +1,81 @@
+"""Compare primitives to actual author classes without executing author CLI."""
+import ast
+from pathlib import Path
+
+import numpy as np
+from sklearn.linear_model import Lasso
+import torch
+from torch import nn
+
+from intraday_volatility.fixed81_estimators import author_mlp, AuthorNormalization
+from intraday_volatility.fixed81_estimators import BestValidationWeights, fit_author_mlp
+
+
+def author_classes():
+    path=Path('IntradayVoltility/hf_dnn.py')
+    tree=ast.parse(path.read_text())
+    definitions=[node for node in tree.body if isinstance(node,ast.ClassDef) and node.name in ('DNN','mean_var')]
+    env={'np':np,'nn':nn}
+    exec(compile(ast.Module(body=definitions,type_ignores=[]),str(path),'exec'),env)
+    return env
+
+
+def test_actual_author_mlp_weights_and_outputs():
+    author=author_classes()['DNN']
+    torch.manual_seed(42); reference=author(320,1).eval()
+    torch.manual_seed(42); actual=author_mlp(320).eval()
+    for left,right in zip(reference.parameters(),actual.parameters(),strict=True):
+        torch.testing.assert_close(left,right,rtol=0,atol=0)
+    x=torch.randn(37,320)
+    torch.testing.assert_close(actual(x),reference(x),rtol=0,atol=0)
+    assert actual[1].eps==actual[4].eps==0.8
+
+
+def test_actual_author_normalization_and_inverse():
+    rng=np.random.default_rng(42)
+    training=rng.normal(size=(80,20,2)); test=rng.normal(size=(15,20,2))+3
+    reference=author_classes()['mean_var'](training)
+    actual=AuthorNormalization(training)
+    np.testing.assert_array_equal(actual.transform(test),reference.preprocess(test))
+    np.testing.assert_array_equal(actual.inverse(test),reference.back(test))
+
+
+def test_native_lasso_memmap_equals_author_array_fit(tmp_path):
+    rng=np.random.default_rng(42)
+    x=rng.normal(size=(700,32)); x[:,1::2]*=.001
+    y=x[:,0]*.4+x[:,2]*.2+rng.normal(size=700)*.1
+    reference=Lasso(alpha=1e-4,tol=1e-3).fit(x,y)
+    mapped=np.memmap(tmp_path/'train.bin',dtype='float64',mode='w+',shape=x.shape,order='F')
+    mapped[:]=x; mapped.flush()
+    actual=Lasso(alpha=1e-4,tol=1e-3,max_iter=1000,copy_X=False).fit(mapped,y)
+    np.testing.assert_allclose(actual.predict(x),reference.predict(x),rtol=1e-12,atol=1e-12)
+    assert actual.n_iter_==reference.n_iter_
+
+
+def test_best_checkpoint_is_copy_and_restores_best_not_last():
+    model=nn.Linear(2,1)
+    stopping=BestValidationWeights(patience=2)
+    with torch.no_grad(): model.weight.fill_(1)
+    assert not stopping.update(2.,model,0)
+    with torch.no_grad(): model.weight.fill_(3)
+    assert not stopping.update(1.,model,1)
+    with torch.no_grad(): model.weight.fill_(9)
+    assert not stopping.update(1.,model,2)
+    assert stopping.update(1.5,model,3)
+    stopping.restore(model)
+    torch.testing.assert_close(model.weight,torch.full_like(model.weight,3))
+    assert stopping.best_epoch==1
+
+
+def test_mlp_fit_uses_training_statistics_and_restored_validation_loss():
+    torch.set_num_threads(2)
+    rng=np.random.default_rng(9)
+    x=rng.normal(size=(96,6)); y=x[:,0]*.3+rng.normal(size=96)*.1
+    vx=rng.normal(size=(24,6))+1; vy=vx[:,0]*.3
+    model,x_stats,y_stats,audit=fit_author_mlp(x,y,vx,vy,epochs=3,batch_size=32,patience=2)
+    np.testing.assert_array_equal(x_stats.mean,x.mean(axis=0))
+    with torch.no_grad():
+        pred=model(torch.tensor(x_stats.transform(vx),dtype=torch.float32)).view(-1)
+        loss=nn.functional.mse_loss(pred,torch.tensor(y_stats.transform(vy),dtype=torch.float32)).item()
+    np.testing.assert_allclose(loss,audit['best_validation_loss'],rtol=1e-6)
+    assert audit['refit'] is False
