@@ -1,0 +1,22 @@
+# Generated research assets: source data remains outside this repository.
+artifacts/**/*.parquet
+artifacts/**/single_checkpoints/
+artifacts/**/models/
+artifacts/**/checkpoints/
+
+# Local runtimes and caches.
+.venv*/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+rust/target/
+
+# Desktop and Codex temporary state.
+.DS_Store
+.paper_extract_tmp.txt
+.video_agent/
+.zcode/
+
+# Editors and temporary writes.
+*.tmp
+*.swp

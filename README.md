@@ -1,0 +1,39 @@
+# A 股日内波动率共同性研究
+
+本目录是论文的独立衍生数据与实验项目。它只读取 Quant_Alpha 的分钟 Parquet，绝不修改其数据湖。
+
+使用现有 `ml311` 环境：
+
+```bash
+PYTHONPATH=src /Users/alanmxy/anaconda3/envs/ml311/bin/python -m intraday_volatility --help
+PYTHONPATH=src /Users/alanmxy/anaconda3/envs/ml311/bin/python -m intraday_volatility reference
+PYTHONPATH=src /Users/alanmxy/anaconda3/envs/ml311/bin/python -m intraday_volatility rv --start 2026-08-28 --end 2026-08-28
+```
+
+产物写入 `artifacts/`；先阅读 [技术栈与数据落地方案.md](技术栈与数据落地方案.md)。
+
+Rust 对照实现位于 `rust/`，只用于检验 Python/Polars 的RV生产性能和数值一致性：
+
+```bash
+cd rust && cargo build --release --offline
+target/release/intraday-vol-rust \
+  --source-root /Users/alanmxy/Documents/Quant_Alpha/A_stock_database/lake \
+  --reference-root ../artifacts/reference_v1 \
+  --output-root ../artifacts/rust_benchmark/2022-01-04 \
+  --trade-date 2022-01-04
+cd ..
+PYTHONPATH=src /Users/alanmxy/anaconda3/envs/ml311/bin/python scripts/compare_rust_parity.py \
+  --python-base artifacts/rv_base_5m_v1/year=2022/trade_date=2022-01-04/base.parquet \
+  --python-panel artifacts/rv_panel_v1/year=2022/trade_date=2022-01-04/panel.parquet \
+  --rust-root artifacts/rust_benchmark/2022-01-04
+```
+
+将已验证的全量 Rust 面板接入特征和模型：
+
+```bash
+PYTHONPATH=src /Users/alanmxy/anaconda3/envs/ml311/bin/python -m intraday_volatility features \
+  --panel-root artifacts/rust_full_v1 --output-root artifacts/features_rust_full_v1
+PYTHONPATH=src /Users/alanmxy/anaconda3/envs/ml311/bin/python -m intraday_volatility train-har \
+  --feature-source artifacts/features_rust_full_v1/features.parquet \
+  --train-end 2020-12-31 --test-start 2021-01-01 --test-end 2021-12-31
+```

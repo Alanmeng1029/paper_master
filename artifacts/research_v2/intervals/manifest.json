@@ -1,0 +1,18 @@
+{
+  "asset": "research_v2_intervals",
+  "rows": 82667196,
+  "first_date": "2018-01-02",
+  "last_date": "2026-08-28",
+  "config": {
+    "horizons": [
+      10,
+      30,
+      60
+    ],
+    "returns": "adjacent_close_to_close_within_session",
+    "pm_anchor": 121,
+    "floor": 1e-12
+  },
+  "input_file_count": 2711,
+  "input_fingerprint": "39de8f3b61daa6f5e02a369f2ae83ca799bd25e3c221bbd813d5b1eaf18e3861"
+}

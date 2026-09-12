@@ -1,0 +1,121 @@
+编号,作者,年份,标题,来源,层级,主题簇,方法,数据与市场,预测期限,与本项目关系,URL
+T01,Andersen & Bollerslev,1997,Intraday Periodicity and Volatility Persistence in Financial Markets,Journal of Empirical Finance,学术主流,簇2-日内波动率,日内周期性实证,美股;德国期货,日内,日内季节性(diurnal)依据；模板论文HAR-D的diurnal项源头,https://www.sciencedirect.com/science/article/abs/pii/S0927539800000073
+T02,Andersen; Bollerslev; Diebold; Ebens,2001,The Distribution of Realized Stock Return Volatility,Journal of Financial Economics,顶刊,簇1-测度与日度RV,RV一致性估计,美股个股,日度,RV测度合法性来源,
+T03,Andersen; Bollerslev; Diebold; Labys,2003,Modeling and Forecasting Realized Volatility,Econometrica,顶刊,簇1-测度与日度RV,ARFIMA,美股DM外汇,日度,日度RV预测开山；模板论文1-day基准,
+T04,Andersen; Bollerslev; Christoffersen; Diebold,2006,Volatility and Correlation Forecasting,Handbook of Economic Forecasting,专著章节,簇1-测度与日度RV,综述,美股,日度,背景综述,
+T05,Baker & Wurgler,2007,Investor Sentiment in the Stock Market,Journal of Economic Perspectives,顶刊,簇6-情绪与行为,情绪指数构建,美股,月度,模板论文附录A情绪回归引用,
+T06,Baker; Bloom; Davis,2016,Measuring Economic Policy Uncertainty,Quarterly Journal of Economics,顶刊,簇6-情绪与行为,EPU指数,美国,月度,附录A共同性驱动因子,
+T07,Barndorff-Nielsen & Shephard,2002,Econometric Analysis of Realized Volatility and Its Use in Estimating Stochastic Volatility Models,JRSS Series B,顶刊,簇1-测度与日度RV,RV理论,理论,日度,RV估计理论根基,
+T08,Barndorff-Nielsen; Kinnebrock; Shephard,2008,Measuring Downside Risk-Realised Semivariance,CREATES WP,工作论文,簇1-测度与日度RV,半变差,理论,日度,好坏波动分解源头,
+T09,Bates,2019,How Crashes Develop: Intradaily Volatility and Crash Evolution,Journal of Finance,顶刊,簇2-日内波动率,日内波动实证,美股,日内,日内波动应用动机,
+T10,Bollen & Inder,2002,Estimating Daily Volatility in Financial Markets Utilizing Intraday Data,Journal of Empirical Finance,学术主流,簇1-测度与日度RV,RV估计,模拟+实际,日度,RV测度依据,
+T11,Bollerslev,2022,Realized Semi (Co) Variation: Signs that All Volatilities Are Not Created Equal,Journal of Financial Econometrics,学术主流,簇1-测度与日度RV,半协变差,理论,日度,SHAR族理论,
+T12,Bollerslev; Patton; Quaedvlieg,2016,Exploiting the Errors: A Simple Approach for Improved Volatility Forecasting (HARQ),Journal of Econometrics,顶刊,簇1-测度与日度RV,HARQ,美股,日度,第7节传统基准之一,
+T13,Bollerslev; Hood; Huss; Pedersen,2018,Risk Everywhere: Modeling and Managing Volatility,Review of Financial Studies,顶刊,簇3-共同性,RV因子+RU效用框架,全球44市场,日度,Augmented方案与RU评估框架的来源;G6替代方案的对话对象,
+T14,Bucci,2020,Realized Volatility Forecasting with Neural Networks,Journal of Financial Econometrics,学术主流,簇4-ML与NN预测,RNN;NN,标普500指数,月度,NN波动率预测最重要前驱;结果章对比点,
+T15,Calvet; Fisher; Thompson,2006,Volatility Comovement: A Multifrequency Approach,Journal of Econometrics,顶刊,簇3-共同性,多频因子模型,美股,日度,波动率共同运动早期证据,
+T16,Carroll; Fuhrer; Wilcox,1994,Does Consumer Sentiment Forecast Household Spending,American Economic Review,顶刊,簇6-情绪与行为,CSI,美国,月度,附录A情绪因子,
+T17,Chen & Guestrin,2016,XGBoost: A Scalable Tree Boosting System,KDD,会议,簇0-方法论工具,梯度提升树,工程,无,本项目XGBoost实现基础,
+T18,Choi; Jiang; Zhang,2021,Alpha Go Everywhere: Machine Learning and International Stock Returns,Working paper,工作论文,簇4-ML与NN预测,ML,国际股票,月度,未见股票实验引用,
+T19,Chordia; Roll; Subrahmanyam,2000,Commonality in Liquidity,Journal of Financial Economics,顶刊,簇3-共同性,流动性共同性回归,美股,日度,共同性范式源头;模板论文式(5)仿照对象,
+T20,Christensen & Prabhala,1998,The Relation between Implied and Realized Volatility,Journal of Financial Economics,顶刊,簇1-测度与日度RV,隐含波动率,美股,日度,ARIMA基准依据,
+T21,Christensen; Siggaard; Veliyev,2021,A Machine Learning Approach to Volatility Forecasting,Working paper,工作论文,簇4-ML与NN预测,ML,美股,日度,特征增密路线,
+T22,Corsi,2009,A Simple Approximate Long-Memory Model of Realized Volatility (HAR),Journal of Financial Econometrics,学术主流,簇1-测度与日度RV,HAR,美股,日度,HAR基准;本项目HAR-D基础,
+T23,Da; Engelberg; Gao,2011,In Search of Attention,Journal of Finance,顶刊,簇6-情绪与行为,搜索量,美股,日度,情绪因子,
+T24,Da; Engelberg; Gao,2015,The Sum of All Fears,Review of Financial Studies,顶刊,簇6-情绪与行为,FEARS指数,美股,日度,附录A情绪因子,
+T25,Dang; Moshirian; Zhang,2015,Commonality in News Around the World,Journal of Financial Economics,顶刊,簇3-共同性,新闻共同性,多国,日度,共同性三篇范式文之一,
+T26,De Long; Shleifer; Summers; Waldmann,1990,Noise Trader Risk in Financial Markets,Journal of Political Economy,顶刊,簇6-情绪与行为,理论,理论,无,行为金融背景,
+T27,Diebold,2015,Comparing Predictive Accuracy Twenty Years Later,JBES,学术主流,簇0-方法论工具,DM检验回顾,方法论,无,检验方法背景,
+T28,Diebold & Mariano,1995,Comparing Predictive Accuracy,JBES,学术主流,簇0-方法论工具,DM检验,方法论,无,模板论文统计检验;本项目HAC+bootstrap替代(G7),
+T29,Engle,1982,Autoregressive Conditional Heteroscedasticity (ARCH),Econometrica,顶刊,簇1-测度与日度RV,ARCH,英国通胀,日度,参数化模型起点,
+T30,Engle & Patton,2007,What Good Is a Volatility Model,Forecasting Volatility in Financial Markets,专著章节,簇1-测度与日度RV,评估标准,理论,无,评估动机,
+T31,Engle & Sokalska,2012,Forecasting Intraday Volatility in the US Equity Market: Multiplicative Component GARCH,Journal of Financial Econometrics,学术主流,簇2-日内波动率,MC-GARCH(日×季节×随机),美股,日内,日内预测枢纽文献;HAR-D改写对象;本项目结果章对比,
+T32,Friedman,2001,Greedy Function Approximation: A Gradient Boosting Machine,Annals of Statistics,顶刊,簇0-方法论工具,Boosting,方法论,无,XGBoost理论,
+T33,Ghysels; Santa-Clara; Valkanov,2005,There Is a Risk-Return Trade-Off After All,Journal of Financial Economics,顶刊,簇1-测度与日度RV,MIDAS,美股,日度,MIDAS线,
+T34,Ghysels; Santa-Clara; Valkanov,2006,Predicting Volatility: Getting the Most out of Return Data Sampled at Different Frequencies,Journal of Econometrics,顶刊,簇1-测度与日度RV,MIDAS,美股,日度,高频信息用于日度预测;Intraday2Daily对话对象,
+T35,Gu; Kelly; Xiu,2020,Empirical Asset Pricing via Machine Learning,Review of Financial Studies,顶刊,簇4-ML与NN预测,NN;树;正则化,美股,月度,ML金融合法性;滚动训练协议(GKX式)来源,
+T36,Hameed; Kang; Viswanathan,2010,Stock Market Declines and Liquidity,Journal of Finance,顶刊,簇3-共同性,流动性,美股,日度,共同性背景,
+T37,Hansen & Salamon,1990,Neural Network Ensembles,IEEE TPAMI,顶刊,簇0-方法论工具,集成,方法论,无,模板论文NN ensemble依据;本项目单种子为已声明偏离,
+T38,Hansen & Lunde,2005,"Does Anything Beat a GARCH(1,1)? A Forecast Comparison of Volatility Models",Journal of Applied Econometrics,学术主流,簇1-测度与日度RV,预测比较,汇率,日度,Single方案引用,
+T39,Hansen & Lunde,2006,Realized Variance and Market Microstructure Noise,JBES,学术主流,簇1-测度与日度RV,噪声,理论,日度,抽样频率依据(分钟收益),
+T40,Hansen; Lunde; Nason,2011,The Model Confidence Set,Econometrica,顶刊,簇0-方法论工具,MCS,方法论,无,模板论文MCS;本项目未实现(G7),
+T41,Harris,1986,A Transaction Data Study of Weekly and Intradaily Patterns in Stock Returns,Journal of Financial Economics,顶刊,簇2-日内波动率,日内形态,美股,日内,反转J型证据,
+T42,Hastie; Tibshirani; Friedman,2009,The Elements of Statistical Learning,Springer,专著,簇0-方法论工具,统计学习,教材,无,方法背景,
+T43,Herskovic; Kelly; Lustig; Van Nieuwerburgh,2016,The Common Factor in Idiosyncratic Volatility,JFE,顶刊,簇3-共同性,共同因子,美股,日度,波动率共同运动定价含义,
+T44,Herskovic; Kelly; Lustig; Van Nieuwerburgh,2020,Firm Volatility in Granular Networks,Journal of Political Economy,顶刊,簇3-共同性,企业网络,美股,日度,共同性微观基础,
+T45,Hill; O'Connor; Remus,1996,Neural Network Models for Time Series Forecasts,Management Science,学术主流,簇4-ML与NN预测,NN,模拟,无,NN时序早期,
+T46,Hochreiter & Schmidhuber,1997,Long Short-Term Memory,Neural Computation,顶刊,簇0-方法论工具,LSTM,方法论,无,本项目LSTM(未实现)基础,
+T47,Hornik; Stinchcombe; White,1989,Multilayer Feedforward Networks Are Universal Approximators,Neural Networks,学术主流,簇0-方法论工具,万能逼近,理论,无,MLP理论,
+T48,Izzeldin; Hassan; Pappas; Tsionas,2019,Forecasting Realised Volatility Using ARFIMA and HAR Models,Quantitative Finance,学术主流,簇1-测度与日度RV,ARFIMA vs HAR,美股,日度,两法无差异证据,
+T49,Karolyi; Lee; Van Dijk,2012,Understanding Commonality in Liquidity Around the World,JFE,顶刊,簇3-共同性,流动性共同性,多国,日度,共同性跨国范式,
+T50,Keynes,2018(1936),The General Theory of Employment Interest and Money,Springer,专著,簇6-情绪与行为,animal spirits,理论,无,情绪理论,
+T51,Kingma & Ba,2014,Adam: A Method for Stochastic Optimization,Working paper (ICLR),工作论文,簇0-方法论工具,Adam,方法论,无,本项目优化器,
+T52,Kogan; Ross; Wang; Westerfield,2006,The Price Impact and Survival of Irrational Traders,Journal of Finance,顶刊,簇6-情绪与行为,理论,理论,无,行为金融,
+T53,Lemmon & Portniaguina,2006,Consumer Confidence and Asset Prices,Review of Financial Studies,顶刊,簇6-情绪与行为,CSI,美股,月度,附录A因子,
+T54,Li & Tang,2020,Forecasting Realized Volatility: An Automatic System Using Many Features and Many ML Algorithms,Working paper (arXiv:2108.00480),工作论文,簇4-ML与NN预测,集成自动系统,美股,日度,ensemble路线;RU-TC引用,
+T55,Liu; Patton; Sheppard,2015,Does Anything Beat 5-Minute RV,Journal of Econometrics,顶刊,簇1-测度与日度RV,RV测度比较,多资产,日度,抽样频率依据;本项目5分钟稳健性对话,
+T56,Morck; Yeung; Yu,2000,The Information Content of Stock Markets: Why Do Emerging Markets Have Synchronous Stock Price Movements,JFE,顶刊,簇3-共同性,同步性,新兴市场,日度,新兴市场同步性理论——G2缺口的可检验锚点;A股共同性假设的理论依据,
+T57,Ni; Pan; Poteshman,2008,Volatility Information Trading in the Option Market,Journal of Finance,顶刊,簇6-情绪与行为,期权,美股,日度,波动率应用动机,
+T58,Pascalau & Poirier,2021,Increasing the Information Content of Realized Volatility Forecasts,Journal of Financial Econometrics,学术主流,簇1-测度与日度RV,Rolling日内信息,美股,日度,Intraday2Daily直接前驱,
+T59,Patton,2011,Volatility Forecast Comparison Using Imperfect Volatility Proxies,Journal of Econometrics,顶刊,簇0-方法论工具,稳健损失QLIKE,理论,无,QLIKE最优性依据;本项目指标基础,
+T60,Patton & Sheppard,2009,Evaluating Volatility and Correlation Forecasts,Handbook of Financial Time Series,专著章节,簇0-方法论工具,QLIKE最高功效,方法论,无,QLIKE为主证据的依据,
+T61,Patton & Sheppard,2015,Good Volatility Bad Volatility: Signed Jumps (SHAR),Review of Economics and Statistics,顶刊,簇1-测度与日度RV,SHAR,美股,日度,第7节传统基准,
+T62,Rahimikia & Poon,2020,Machine Learning for Realised Volatility Forecasting,SSRN WP (期刊版2026),工作论文,簇4-ML与NN预测,ML+订单簿+新闻,美股,日度,特征增密;见N22,
+T63,Ribeiro; Santos; Mariani; Coelho,2021,Novel Hybrid Model Based on Echo State Neural Network,Expert Systems with Applications,业界期刊,簇4-ML与NN预测,回声状态网络,美股,日度,NN变体背景,
+T64,Sadhwani; Giesecke; Sirignano,2021,Deep Learning for Mortgage Risk,Journal of Financial Econometrics,学术主流,簇4-ML与NN预测,深度学习,房贷,无,ML金融背景,
+T65,Sheppard,2010,Financial Econometrics Notes (SARIMA),University of Oxford,讲义,簇0-方法论工具,SARIMA,方法论,无,模板SARIMA基准;本项目未实现(G7),
+T66,Shleifer & Summers,1990,The Noise Trader Approach to Finance,Journal of Economic Perspectives,顶刊,簇6-情绪与行为,理论,理论,无,行为背景,
+T67,Sirignano & Cont,2019,Universal Features of Price Formation in Financial Markets,Quantitative Finance,学术主流,簇3-共同性,池化LSTM,美股千只,日内(价格),Universal方案与E3未见股票的直接依据;结果章对比点,
+T68,Stroud & Johannes,2014,Bayesian Modeling and Forecasting of 24-Hour High-Frequency Volatility,JASA,顶刊,簇2-日内波动率,贝叶斯,美股,日内,日内预测动机,
+T69,Taylor & Xu,1997,The Incremental Volatility Information in One Million FX Quotations,Journal of Empirical Finance,学术主流,簇2-日内波动率,小时ARCH,外汇,小时,日内早期,
+T70,Xiong; Nichols; Shen,2015,Deep Learning Stock Volatility with Google Domestic Trends,Working paper,工作论文,簇4-ML与NN预测,LSTM+搜索词,标普,日度,NN波动率早期,
+T71,Zhang,2003,Time Series Forecasting Using a Hybrid ARIMA and Neural Network Model,Neurocomputing,学术主流,簇0-方法论工具,混合模型,方法论,无,混合路线源头,
+N01,Zhang; Zhang; Cucuringu; Qian,2024,Volatility Forecasting with Machine Learning and Intraday Commonality,Journal of Financial Econometrics 22(2),学术主流,模板论文,ML池化+共同性,美股S&P500前100,10/30/65分钟+日度,本研究模板;全部协议来源,https://academic.oup.com/jfec/article/22/2/492/7081291
+N02,Zhang et al,2025,Forecasting Realized Volatility with Spillover Effects: Perspectives from Graph Neural Networks,International Journal of Forecasting,学术主流,簇4-ML与NN预测,GNNHAR,美股,日度,模板作者后续;共同性→网络结构升级;扩展方向,https://www.sciencedirect.com/science/article/abs/pii/S0169207024000967
+N03,Zhu; Bai; He; Liu,2023,Forecasting Realized Volatility with Machine Learning: Panel Data Perspective,Journal of Empirical Finance 73,学术主流,簇4-ML与NN预测,面板池化ML,美股,日度,独立pooling证据;结果章对比,https://www.sciencedirect.com/science/article/abs/pii/S0927539823000683
+N04,Leushuis et al,2026,Advances in Forecasting Realized Volatility: A Review of Methods,Financial Innovation,学术主流,簇1综述,文献综述(2000-2024H1),全市场,全部,最新综述;G5特征未定型的出处,https://link.springer.com/article/10.1186/s40854-025-00809-5
+N05,Han et al,2025,Can Machine Learning Models Better Volatility Forecasting,Quantitative Finance,学术主流,簇4-ML与NN预测,ML,美股,日度,ML>传统的新证据,https://www.tandfonline.com/doi/full/10.1080/1351847X.2025.2553053
+N06,Bucci,2023,The Role of Uncertainty in Forecasting Volatility with Neural Networks,Economic Modelling,学术主流,簇4-ML与NN预测,NN+不确定性,美股,日度,NN优势条件(高波动期)的对比点,https://www.sciencedirect.com/science/article/abs/pii/S0264999323001219
+N07,Clements et al,2025,Modeling and Forecasting Intraday Spot Volatility,International Journal of Forecasting,学术主流,簇2-日内波动率,多方程回归,美股,日内,日内专属结构最新代表;最直接对话对象,https://www.sciencedirect.com/science/article/pii/S0169207025001189
+N08,Martins et al,2025,Volume-Driven Time-of-Day Effects in Intraday Volatility Models,Örebro University WP 14-2025,工作论文,簇2-日内波动率,成交量驱动diurnal,美股,日内,diurnal成分的新解释;时段效应对比,https://www.oru.se/globalassets/oru-sv/institutioner/hh/workingpapers/workingpapers2025/wp-14-2025.pdf
+N09,Song et al,2025,Forecasting Realized Volatility Using Deep Learning Quantile Regression,Applied Soft Computing,学术主流,簇4-ML与NN预测,Transformer-LSTM分位数,美股,日度,序列架构升级;G8前沿,https://www.sciencedirect.com/science/article/abs/pii/S1568494625003278
+N10,Taneva-Angelova et al,2025,Deep Learning and Transformer Architectures for Volatility Forecasting,Journal of Risk and Financial Management,业界期刊,簇4-ML与NN预测,LSTM;CNN-LSTM;Transformer,美股,日度,架构比较,https://www.mdpi.com/1911-8074/18/12/685
+N11,Lee et al,2024,Forecasting Realized Volatility Using Data Normalization and RNN Methods,CSAM 31(1),业界期刊,簇4-ML与NN预测,RNN+规范化,10股指,日度,规范化敏感性(对G5有用),http://www.csam.or.kr/journal/view.html?doi=10.29220/CSAM.2024.31.1.105
+N12,作者未详(arXiv),2025,Foundation Time-Series AI Model for Realized Volatility,arXiv:2505.11163,预印本,簇4-ML与NN预测,时序基础模型,美股,日度,基础模型前沿;G8,https://arxiv.org/html/2505.11163v1
+N13,Kilic,2025,Linear and Nonlinear Econometric Models Against Machine Learning Models,Federal Reserve FEDS WP,工作论文,簇4-ML与NN预测,计量vs ML,美股,日度,持续性/非线性表征比较,https://www.federalreserve.gov/econres/feds/linear-and-nonlinear-econometric-models-against-machine-learning-models.htm
+N14,Hu,2025,A Novel HAR-Type Realized Volatility Forecasting Model,International Review of Economics & Finance,学术主流,簇1-测度与日度RV,HAR变体,美股,日度,HAR族最新,https://www.sciencedirect.com/science/article/abs/pii/S1057521924008135
+N15,Reisenhofer,2022,HARNet: A CNN-Based Model for Volatility Forecasting,arXiv:2205.07719,预印本,簇4-ML与NN预测,HARNet(CNN初始化为HAR),美股,日度,HAR-NN混合先驱,https://arxiv.org/abs/2205.07719
+N16,Briola et al,2025,Deep Limit Order Book Forecasting: A Microstructural Guide,Quantitative Finance,学术主流,簇4-ML与NN预测,深度LOB,多资产,日内,LOB深度学习指南;背景(本项目无bid/ask),https://www.tandfonline.com/doi/full/10.1080/14697688.2025.2522911
+N17,Lucchese et al,2024,The Short-Term Predictability of Returns in Order Book Markets,IJF,学术主流,簇4-ML与NN预测,深度LOB可预测性,美股期货,日内,预测性边界证据,https://www.sciencedirect.com/science/article/pii/S0169207024000062
+N18,Djanga et al,2023,Cryptocurrency Volatility Forecasting Using Commonality in Intraday Volatility,ICAIF (ACM),会议,簇3-共同性,模板方法加密复刻,加密资产,日度,模板论文社区复刻证据,https://dl.acm.org/doi/abs/10.1145/3604237.3626912
+N19,作者未详(arXiv),2025,Forecasting Intraday Volume in Equity Markets with Machine Learning,arXiv:2505.08180,预印本,簇3-共同性,ML+共同性,美股,日内,日内成交量共同性;平行证据,https://arxiv.org/html/2505.08180v1
+N20,Zhao et al,2024,From GARCH to Neural Network for Volatility Forecast,AAAI,会议,簇4-ML与NN预测,加性NN(GARCH延展),美股,日度,计量→NN平滑过渡,https://ojs.aaai.org/index.php/AAAI/article/view/29643
+N21,Moreno-Pino et al,2024,DeepVol: Deep Learning Volatility Forecasting,期刊(PMC收录),学术主流,簇4-ML与NN预测,膨胀因果卷积,美股高频→日度,日度,高频特征日度预测,https://pmc.ncbi.nlm.nih.gov/articles/PMC11473055/
+N22,Rahimikia & Poon,2026,Machine Learning for Realised Volatility Forecasting,期刊已接收(见SSRN 3707796),学术主流,簇4-ML与NN预测,ML+新闻嵌入,美股,日度,T62的期刊版,https://papers.ssrn.com/sol3/papers.cfm?abstract_id=3707796
+N23,Ben Romdhane,2026,A Hybrid HAR-LSTM-GARCH Model,Journal of Risk and Financial Management,业界期刊,簇4-ML与NN预测,HAR-LSTM-GARCH混合,美股,日度,混合路线,https://www.mdpi.com/1911-8074/19/1/77
+N24,Zhuo,2024,HAR-X-SVR, Risks 12(1),业界期刊,簇4-ML与NN预测,SVR+HAR-X,美股,日度,混合路线,https://www.mdpi.com/2227-9091/12/1/12
+N25,Liu et al,2025,A Reproducible Baseline for Forecasting High-Frequency Realized Volatility,JETBM (SUAS),业界期刊,簇4-ML与NN预测,可复现基线,LOB数据,日内,可复现性议题呼应G7,https://www.suaspress.org/ojs/index.php/JETBM/article/view/v2n6a02
+N26,Yuyan,2023,Realised Volatility Prediction of High-Frequency Data with Machine Learning,Journal of Experimental & Theoretical AI Intelligence,业界期刊,簇5-中国市场,ML+跳跃模型,中国50只股票,日度,中国个股ML-RV少数证据,https://www.tandfonline.com/doi/full/10.1080/09540091.2023.2210265
+N27,作者未详,2025,A Multi-Index Evaluation of Machine Learning Models for Volatility Forecasting in Chinese A-Share,ACM,会议,簇5-中国市场,ML多指标,中国A股(Yang-Zhang波动率),日度,A股ML波动率证据,https://dl.acm.org/doi/full/10.1145/3788763.3788793
+N28,Wang et al,2022,High-Frequency Forecasting of Stock Volatility Based on Model Fusion,MDPI Electronics,业界期刊,簇5-中国市场,模型融合,中国112只股票,10分钟,最接近的A股日内证据;无共同性框架,https://www.mdpi.com/2079-9292/11/23/4057
+N29,Peng et al,2018,Forecasting the Realized Volatility of the Chinese Stock Market,Physica A,业界期刊,簇5-中国市场,高频波动模型,中国股市,日度,中国RV背景,https://www.sciencedirect.com/science/article/abs/pii/S0378437118301791
+N30,Liu et al,2021,The Role of High-Frequency Data in Volatility Forecasting: Evidence from China,Applied Economics,学术主流,簇5-中国市场,频率比较,中国股市,日度,数据频率作用,https://ideas.repec.org/a/taf/applec/v53y2021i22p2500-2526.html
+N31,作者未详,2025,Regime-Dependent Graph Neural Networks for Enhanced Volatility Forecasting (TemporalGAT),MDPI Mathematics,业界期刊,簇4-ML与NN预测,GNN+LSTM,美股,日度,GNN路线,https://www.mdpi.com/2227-7390/14/2/289
+N32,作者未详(arXiv),2024,Dynamic Graph Neural Networks for Volatility Prediction,arXiv:2410.16858,预印本,簇4-ML与NN预测,动态GNN,美股,日度,GNN路线,https://arxiv.org/html/2410.16858v1
+N33,Xiao et al,2025,LiT: Limit Order Book Transformer,Frontiers in AI,业界期刊,簇4-ML与NN预测,LOB Transformer,多市场,日内,跨股票泛化,https://www.frontiersin.org/journals/artificial-intelligence/articles/10.3389/frai.2025.1616485/full
+N34,Xiu et al,2023,Intraday Volatility-Volume Joint Modeling and Forecasting: A State-Space Approach,EUSIPCO,会议,簇2-日内波动率,状态空间,美股,日内,日内结构建模新支,https://eurasip.org/Proceedings/Eusipco/Eusipco2023/pdfs/0001395.pdf
+N35,Wang,2025,Intraday Volatility in Financial Markets: Evidence from High-Frequency Data,SMU博士论文,学位论文,簇2-日内波动率,日内模型,美股,日内,日内新证据,https://ink.library.smu.edu.sg/cgi/viewcontent.cgi?article=1708&context=etd_coll
+N36,Zhang; Zohren; Roberts,2019,Extending Deep Learning Models for Limit Order Books to Quantile Regression,arXiv:1906.04404,预印本,簇4-ML与NN预测,LOB分位数,期货,日内,LOB线背景,https://arxiv.org/abs/1906.04404
+C01,陈浪南; 杨科,不详(约2010-2013),中国股市高频波动率的特征、预测模型以及预测精度比较,系统工程理论与实践,中文期刊,簇5-中国市场,高频波动模型比较,中国股市,日度,中文高频波动率代表作,https://sysengi.cjoe.ac.cn/CN/lexeme/showArticleByLexeme.do?articleID=35752
+C02,作者未详,2018,基于外部信息冲击的符号跳跃变差高频波动率模型,系统工程理论与实践,中文期刊,簇5-中国市场,HAR-RV+符号跳跃变差+外部冲击,中国股市,日度,中文HAR族扩展,https://sysengi.cjoe.ac.cn/CN/10.12011/1000-6788-2018-1546-14
+C03,作者未详,2019,中国股市多分形波动率建模及预测研究,系统工程理论与实践,中文期刊,簇5-中国市场,多分形+HAR,中国股市,日度,中文HAR族扩展,https://sysengi.cjoe.ac.cn/CN/10.12011/1000-6788-2019-1379-13
+C04,作者未详,2018,基于四次幂差修正HAR模型的股指期货波动率预测,中国管理科学,中文期刊,簇5-中国市场,HARQ类纠偏,沪深300股指期货,日度,中文HARQ对应,https://www.zgglkx.com/CN/10.16381/j.cnki.issn1003-207x.2018.01.006
+C05,作者未详,2017,基于高频数据HAR-CVX模型的沪深300指数的预测研究,中国管理科学,中文期刊,簇5-中国市场,HAR+隐含波动率指数,沪深300,日度,中文外部信息增广,https://www.zgglkx.com/CN/10.16381/j.cnki.issn1003-207x.2017.06.001
+C06,作者未详,2017,基于贝叶斯因子模型金融高频波动率预测研究,管理科学学报,中文期刊,簇5-中国市场,贝叶斯动态潜在因子,中国股市,日度,中文因子路线,https://jmsc.tju.edu.cn/jmsc/article/html/20170802
+C07,作者未详,2024,深度学习驱动的金融市场风险预测及全球投资策略：基于Att-LSTM模型,中国管理科学,中文期刊,簇5-中国市场,注意力LSTM,全球市场,日度,中文深度学习波动率代表,https://www.zgglkx.com/CN/10.16381/j.cnki.issn1003-207x.2024.0811
+C08,作者未详,2023,中国股票市场可预测性研究：基于机器学习的视角,数据分析与知识发现,中文期刊,簇5-中国市场,提升回归树BRT,中国股市(1996-2019),月度,中文ML市场可预测性,https://jmsc.tju.edu.cn/jmsc/Article/html/20231008
+C09,作者未详,不详,基于深度学习的上证综指波动率预测效果比较研究（对比19种经典模型）,期刊待核（百度学术收录）,中文期刊,簇5-中国市场,深度学习vs19模型,上证综指(高频),高频日度,中文DL波动率比较,https://xueshu.baidu.com/usercenter/paper/show?paperid=8231b678d224fe009ae075c03aa325a4
+C10,作者未详,不详,基于机器学习的已实现波动率预测（LSTM）,汉斯出版社(开源),中文期刊(低层级),簇5-中国市场,LSTM,上证综指5分钟,日度RV,中文LSTM-RV,https://www.hanspub.org/journal/paperinformation?paperid=101027
+C11,作者未详,不详,高频数据环境下我国股票市场的波动率预测——基于机器学习和HAR,期刊待核(sciengine PDF),中文期刊,簇5-中国市场,ML+HAR,中国股市,日度,中文ML+HAR直接相关,https://cdn.sciengine.com/doi/pdf/3B147370D303445397D04D35A8CDBB15
+C12,作者未详,不详,波动率指数与价格发现——基于中国市场的理论拓展,金融研究,中文顶刊,簇5-中国市场,VIX理论拓展,中国市场,日度,金融研究层级参考,http://www.jryj.org.cn/CN/abstract/abstract1360.shtml
+C13,作者未详,2018,多国股票市场的高频波动相关性研究（MS-MHAR-DCC）,中国管理科学,中文期刊,簇5-中国市场,马尔科夫转换MS-MHAR-DCC,发达国家市场,日度,中文波动相关(共同性近似),https://www.zgglkx.com/CN/10.16381/j.cnki.issn1003-207x.2018.02.013

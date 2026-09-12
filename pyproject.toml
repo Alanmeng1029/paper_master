@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ashare-intraday-volatility"
+version = "0.1.0"
+description = "Auditable A-share intraday realized-volatility research pipeline"
+requires-python = ">=3.11"
+dependencies = ["polars>=1.41", "pyarrow>=24", "duckdb>=1.5", "numpy>=1.26", "scipy>=1.11", "scikit-learn>=1.5", "statsmodels>=0.14", "xgboost>=3.2", "PyYAML>=6", "arch>=7.0"]
+
+[project.optional-dependencies]
+neural = ["torch>=2.2"]
+
+[project.scripts]
+intraday-vol = "intraday_volatility.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

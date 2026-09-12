@@ -1,0 +1,21 @@
+source_root: /Users/alanmxy/Documents/Quant_Alpha/A_stock_database/lake
+artifact_root: artifacts
+universe:
+  name: csi300_csi500_dynamic_legacy_v1
+  status: unverified_legacy_membership
+  indices: ["000300.SH", "000905.SH"]
+runtime:
+  threads: 4
+  max_memory_gib: 8
+rv:
+  sampling_minutes: [1, 5]
+  horizon_minutes: 30
+  include_opening_auction_return: false
+  exclude_afternoon_first_bar: true
+log_floor: 1.0e-12
+experiment:
+  version: research_v2
+  random_seed: 42
+  intraday_horizons: [10, 30, 60]
+  training_years: [2022, 2023, 2024, 2025, 2026]
+  market_min_coverage: 0.80

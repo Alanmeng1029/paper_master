@@ -1,0 +1,23 @@
+{
+  "asset": "research_v2_experiment",
+  "rows": 3346497,
+  "first_date": null,
+  "last_date": null,
+  "config": {
+    "variables": [
+      "log_rv",
+      "own_daily_lag_1",
+      "own_daily_lag_5",
+      "own_daily_lag_21",
+      "target_slot_seasonality_21",
+      "market_loo_current"
+    ],
+    "seed": 42,
+    "train_end": 2021,
+    "validation_year": 2022,
+    "test_year": 2023,
+    "feature_source": "artifacts/research_v2/features_rust/pool=union/horizon=10/features.parquet"
+  },
+  "input_file_count": 1,
+  "input_fingerprint": "c0b8c32776b934831e0bc8f9afbfc5608a0cd4cc37e75ef2f2c3660ff9717bf1"
+}

@@ -1,0 +1,1 @@
+{'loss': 'qlike', 'prediction_rows': 788080, 'trading_days': 242, 'mean_challenger_minus_benchmark': -1157.7227343723707, 'hac_t': -2.3866757503902005, 'hac_pvalue': 0.017001478900460016, 'bootstrap_ci_95': [-2202.9568169131944, -264.32870976299563], 'bandwidth': 5, 'block_length': 5, 'replications': 5000, 'seed': 42}

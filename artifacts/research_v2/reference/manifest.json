@@ -1,0 +1,16 @@
+{
+  "asset": "research_v2_reference",
+  "rows": 1673,
+  "first_date": "2005-04-08",
+  "last_date": "2026-06-12",
+  "config": {
+    "membership_source": "legacy_snapshot_intervals",
+    "indices": [
+      "000300.SH",
+      "000905.SH"
+    ],
+    "status": "unverified_legacy_membership"
+  },
+  "input_file_count": 9,
+  "input_fingerprint": "acf700ddd67708931a4a003c3e77d112544a952b68c5dfc33644c2a2e24d50a6"
+}

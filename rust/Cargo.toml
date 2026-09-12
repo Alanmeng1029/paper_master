@@ -1,0 +1,19 @@
+[package]
+name = "intraday-vol-rust"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "intraday-vol-rust"
+path = "src/main.rs"
+
+[[bin]]
+name = "intraday-vol-features-rust"
+path = "src/features.rs"
+
+[dependencies]
+anyhow = "1"
+arrow = "59"
+chrono = "0.4"
+clap = { version = "4", features = ["derive"] }
+parquet = { version = "59", features = ["zstd"] }
