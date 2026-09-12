@@ -21,3 +21,7 @@
 入口 `scripts/compare_fixed81_results.py`，输出目录 `reports_current/horizon=30`。
 保留Markdown、JSON及每日损失Parquet；manifest记录每项输入和评估实现SHA256。
 重新运行会替换当前汇总，不改写模型或预测。
+
+当前8项线性候选的MCS保留OLS Augmented和LASSO Single。后者QLIKE很差但有少数
+极端损失，使抽样不确定性很大；“未被MCS剔除”不等于预测质量好。此前仅7项候选时
+集合只有OLS Augmented，候选变化后结果变化本身不构成矛盾。神经网络加入后须重算。

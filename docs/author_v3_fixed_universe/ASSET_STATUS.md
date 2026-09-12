@@ -9,6 +9,11 @@
 | `reference/trading_calendar.parquet`、`instruments.parquet` | 已完成参考资产 | **保留并复用** |
 | `reference/fixed_universe/*` | 全历史流动性候选、固定 81 成员、剔除审计与 manifest | **正式固定池定义，保留并复用** |
 | `reference/liquid100_monthly.parquet` | 月度、前 60 日选股的 PIT 扩展名单 | 保留；不得作为固定池名单 |
+| `observations_fixed81_zero_flags/horizon=30` | 81只、每只16808网格点；新增截尾前零标记，原有数值及市场不变 | 当前正式观测，约25MiB |
+| `experiments_fixed81_zero_filtered/horizon=30` | OLS/HAR六项、LASSO两项均已全量验收；各696314条预测 | 当前非零条件样本的正式已完成候选 |
+| `experiments_fixed81_reviewed` | 旧保留零值协议 | 独立保留作诊断，不混入新比较 |
+| `reports_current/horizon=30` | 当前已验收候选的共同样本、DM/MCS及版本清单 | 阶段报告，不代表完整论文结果 |
+| `experiments_fixed81_zero_filtered_mps` | MLP计划正式输出位置 | 强制Mac GPU；尚无完整正式实验 |
 | `observations_rust`、`features_rust`、`experiments_rust`、`prepared/` | 已审计的动态试产链路 | **已删除**；旧清单与结果仍可从 Git 历史审计 |
 | `GNNHAR/`、`GNNHAR论文详解.md` | 用户未跟踪资产 | 完全不触碰 |
 
@@ -25,4 +30,4 @@
   重复区间键、空 RV 或负 RV。
 - Rust `features_v3` 与独立 Python Oracle 已验证作者的 30 分钟 OLS Augmented、
   LASSO、HAR 特征公式与列顺序。该结论只证明特征函数，不能替代固定池的样本验收。
-- 固定池建立后必须重新计算市场序列并重新产生所有正式特征和预测。
+- 固定池市场已重算并核验；未来模型沿用相同观测和临时Rust特征策略，不能复用旧动态特征。

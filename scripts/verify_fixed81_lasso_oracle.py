@@ -17,11 +17,14 @@ import yaml
 p=argparse.ArgumentParser()
 p.add_argument('run',type=Path)
 p.add_argument('--config',type=Path,default=Path('configs/author_v3.yaml'))
+p.add_argument('--window',type=int,default=0)
+p.add_argument('--stock',help='One Single stock for a bounded diagnostic inside a full run')
 a=p.parse_args()
 cfg=yaml.safe_load(a.config.read_text())
 manifest=json.loads((a.run/'manifest.json').read_text())
-if not manifest['bounded'] or manifest['fixed_members']>10 or manifest['windows']!=1:
+if not a.stock and (not manifest['bounded'] or manifest['fixed_members']>10 or manifest['windows']!=1):
     raise ValueError('oracle is bounded to at most 10 stocks and one window')
+if a.stock and manifest['scheme']!='single': raise ValueError('stock diagnostic requires Single')
 root=Path(cfg['artifact_root'])
 obs=root/cfg['fixed_observation_directory']/'horizon=30'
 source=Path('IntradayVoltility/hf_lasso.py')
@@ -29,9 +32,13 @@ tree=ast.parse(source.read_text())
 definition=[node for node in tree.body if isinstance(node,ast.ClassDef) and node.name=='preprocess']
 assert len(definition)==1
 module=compile(ast.Module(body=definition,type_ignores=[]),str(source),'exec')
-audit=json.loads((a.run/'window=0/complete.json').read_text())
-models=json.loads((a.run/'window=0/models.json').read_text())['models']
-predictions=pl.read_parquet(a.run/'predictions.parquet')
+window_root=a.run/f'window={a.window}'
+audit=json.loads((window_root/'complete.json').read_text())
+models=json.loads((window_root/'models.json').read_text())['models']
+if a.stock:
+    models=[m for m in models if m['stocks']==[a.stock]]
+    if len(models)!=1: raise ValueError('requested stock not found')
+predictions=pl.read_parquet(window_root/'predictions.parquet')
 max_coef=max_pred=0.0
 for model in models:
     train_x=[]; train_y=[]; test_x=[]; actual=[]
@@ -48,7 +55,8 @@ for model in models:
         eligible=~zeros[origin] & ~zeros[origin+1]
         start=np.datetime64(audit['train_start']); end=np.datetime64(audit['first_test_origin'])
         calendar=frame['trade_date'].unique(maintain_order=True).to_list()
-        finish=np.datetime64(calendar[calendar.index(pd.Timestamp(end).date())+60])
+        stop=calendar.index(pd.Timestamp(end).date())+60
+        finish=np.datetime64(calendar[stop]) if stop<len(calendar) else np.datetime64(calendar[-1])+np.timedelta64(1,'D')
         tr=(dates>=start)&(dates<end)&eligible
         te=(dates>=end)&(dates<finish)&eligible
         x=prepared.x.reshape(len(origin),-1)
@@ -65,8 +73,9 @@ for model in models:
     assert reference.n_iter_==model['n_iter']
     assert [str(n.message) for n in notes]==model['warnings']
     max_coef=max(max_coef,coef_diff); max_pred=max(max_pred,float(np.max(np.abs(pred-stored))))
-report={'author_actual_preprocess':True,'stocks':manifest['fixed_members'],
+report={'author_actual_preprocess':True,'stocks':sum(len(m['stocks']) for m in models),'window':a.window,
         'max_abs_coefficient_difference':max_coef,'max_abs_prediction_difference':max_pred,
         'same_iterations_and_warnings':True}
-(a.run/'author_oracle_validation.json').write_text(json.dumps(report,indent=2)+'\n')
+name=f'author_oracle_window{a.window}_{a.stock}.json' if a.stock else 'author_oracle_validation.json'
+(a.run/name).write_text(json.dumps(report,indent=2)+'\n')
 print(json.dumps(report))

@@ -20,7 +20,7 @@ A 股市场时钟适配见 [`README.md`](README.md)。本文件只判定当前�
 14 个端点覆盖失败与 5 个内部空档过长的剔除项。该选择有全样本/幸存者特征，是有意
 对齐论文的固定池设计，不能解释成逐月可投资的 Liquid100。
 
-## 阻断项
+## 历史阻断项及已实施的处置
 
 | 严重度 | 位置 | 发现 | 正式基线处置 |
 |---|---|---|---|
@@ -46,7 +46,7 @@ A 股市场时钟适配见 [`README.md`](README.md)。本文件只判定当前�
 
 ## 固定基线的正式接口
 
-正式 observation 输出目录为 `artifacts/research_v3_author/observations_fixed81/`，
+正式 observation 输出目录为 `artifacts/research_v3_author/observations_fixed81_zero_flags/`，
 而非现有 `observations_rust/`。每次运行须具备：
 
 - 仅 81 个 `stock=<ts_code>/observations.parquet`，与成员表集合双向相等；
@@ -78,5 +78,7 @@ A 股市场时钟适配见 [`README.md`](README.md)。本文件只判定当前�
 4. 在一个股票、一个 OOS 窗口的 Rust/Python 数值对照通过后，才报告并启动 81 股票
    全量 observation、特征临时分块和训练。
 
-结论：固定 81 的**成员资产已完成**；固定 81 的正式 observation、特征和预测尚未
-生产。旧训练代码存在实质性池选择与标签问题，不能作为 baseline 结果。
+当前结论：固定81成员、30分钟观测及Rust特征已完成核验；OLS/HAR六项及LASSO两项
+非零样本协议全量通过独立样本验收。旧训练代码不能作baseline；LASSO Single的
+极端预测与4个未收敛拟合另见LASSO执行记录，不静默裁剪或改变作者参数。
+MLP已强制MPS，Universal真实数据首窗已验收、五窗全量运行中；全套论文模型/频率/扩展仍未完成。
