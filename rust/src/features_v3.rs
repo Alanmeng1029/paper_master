@@ -5,6 +5,10 @@
 //! for bit before the equivalent all-Rust observation producer replaces that
 //! fixture in production.
 use anyhow::{Context, Result};
+// Zero-RV policy is under review; tests compile the selectable mask contract.
+// Production still uses the existing author mask until the policy is selected.
+#[cfg(test)]
+mod sample_policy;
 use arrow::array::{
     Array, ArrayRef, BooleanArray, Date32Array, Float64Array, Int16Array, StringArray,
 };
