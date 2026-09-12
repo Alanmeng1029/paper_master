@@ -110,6 +110,13 @@ class NormalizedRows(Dataset):
         return (np.asarray(self.x_stats.transform(self.x[index]),dtype=np.float32),
                 np.asarray(self.y_stats.transform(self.y[index]),dtype=np.float32))
 
+    def __getitems__(self, indices):
+        # PyTorch's documented batched Dataset fetch keeps the same sampler
+        # indices and default collate, but normalizes once per batch, not row.
+        x=np.asarray(self.x_stats.transform(self.x[indices]),dtype=np.float32)
+        y=np.asarray(self.y_stats.transform(self.y[indices]),dtype=np.float32)
+        return list(zip(x,y))
+
 
 def fit_author_mlp(train_x,train_y,valid_x,valid_y,*,seed=42,epochs=200,batch_size=1024,patience=10,learning_rate=.001,progress=None):
     """Fit only training rows; validate each epoch and restore best weights.

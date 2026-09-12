@@ -14,9 +14,12 @@ GROUPS = ["pool", "horizon_minutes", "model", "scheme", "test_year"]
 
 
 def add_losses(frame: pl.DataFrame) -> pl.DataFrame:
-    d = pl.col("target_log_rv") - pl.col("prediction_log_rv")
-    # exp(y - yhat) avoids the underflow of exp(y) / exp(yhat).
-    return frame.with_columns(d.pow(2).alias("log_mse"), (d.exp() - d - 1).alias("qlike"))
+    d = frame['target_log_rv'].to_numpy()-frame['prediction_log_rv'].to_numpy()
+    with np.errstate(over='raise',invalid='raise'):
+        mse=d*d; qlike=np.expm1(d)-d
+    if not np.isfinite(mse).all() or not np.isfinite(qlike).all():
+        raise ValueError('nonfinite loss; no clipping or silent row removal permitted')
+    return frame.with_columns(pl.Series('log_mse',mse),pl.Series('qlike',qlike))
 
 
 def stock_equal_summary(frame: pl.DataFrame | pl.LazyFrame, groups: list[str] = GROUPS):
@@ -26,18 +29,23 @@ def stock_equal_summary(frame: pl.DataFrame | pl.LazyFrame, groups: list[str] = 
                                   pl.col("log_mse").mean(), pl.col("qlike").mean()))
 
 
-def align_predictions(frames: dict[str, pl.DataFrame], *, intersection: bool = False) -> tuple[pl.DataFrame, dict]:
+def align_predictions(frames: dict[str, pl.DataFrame], *, intersection: bool = False, keys: list[str] | None = None) -> tuple[pl.DataFrame, dict]:
     if len(frames) < 2:
         raise ValueError("at least two models are required")
     joined = None
     counts = {}
+    keys=KEYS if keys is None else keys
     for name, frame in frames.items():
-        if frame.unique(KEYS).height != frame.height:
+        if frame.unique(keys).height != frame.height:
             raise ValueError(f"duplicate prediction keys in {name}")
         counts[name] = frame.height
-        columns = frame.select(KEYS + ["target_log_rv", "log_mse", "qlike"])
+        columns = frame.select(keys + ["target_log_rv", "log_mse", "qlike"])
+        if columns.null_count().sum_horizontal().item()!=0:
+            raise ValueError(f'null prediction key, label or loss in {name}')
+        if not all(columns[c].is_finite().all() for c in ['target_log_rv','log_mse','qlike']):
+            raise ValueError(f'nonfinite label or loss in {name}')
         columns = columns.rename({x: f"{name}__{x}" for x in ["target_log_rv", "log_mse", "qlike"]})
-        joined = columns if joined is None else joined.join(columns, on=KEYS, how="inner", validate="1:1")
+        joined = columns if joined is None else joined.join(columns, on=keys, how="inner", validate="1:1")
     assert joined is not None
     if not joined.height:
         raise ValueError("empty common sample")
@@ -46,9 +54,9 @@ def align_predictions(frames: dict[str, pl.DataFrame], *, intersection: bool = F
     labels = [f"{name}__target_log_rv" for name in frames]
     ref = joined[labels[0]].to_numpy()
     for name in labels[1:]:
-        if not np.allclose(ref, joined[name].to_numpy(), rtol=1e-12, atol=1e-14):
+        if not np.array_equal(ref, joined[name].to_numpy()):
             raise ValueError("target labels disagree on common keys")
-    return joined.sort(KEYS), {"rows_before": counts, "common_rows": joined.height,
+    return joined.sort(keys), {"rows_before": counts, "common_rows": joined.height,
                                "dropped_rows": {k: n - joined.height for k, n in counts.items()}}
 
 
@@ -71,7 +79,7 @@ def dm_test(difference: np.ndarray, bandwidth: int = 5) -> dict:
     variance = np.dot(centered, centered) / x.size
     for k in range(1, lag + 1):
         variance += 2 * (1 - k / (lag + 1)) * np.dot(centered[k:], centered[:-k]) / x.size
-    if variance <= np.finfo(float).eps * max(1., float(np.mean(x*x))):
+    if variance <= 0:
         return {"mean_difference": float(x.mean()), "dm_stat": None,
                 "pvalue": 1. if np.all(x == 0) else None, "status": "degenerate_variance", "days": x.size}
     stat = float(x.mean() / np.sqrt(variance / x.size))
@@ -98,7 +106,21 @@ def model_confidence_set(losses: np.ndarray, names: list[str], *, size=.05, reps
     values = np.asarray(losses, dtype=float)
     if values.ndim != 2 or values.shape[1] != len(names) or not np.isfinite(values).all():
         raise ValueError("MCS requires a finite T by K common-sample loss matrix")
-    mcs = MCS(values, size=size, reps=reps, block_size=block_size, method="R", bootstrap="circular", seed=seed)
+    if values.shape[0]<3 or len(set(names))!=len(names) or not names:
+        raise ValueError('MCS requires unique model names and at least three observations')
+    # Exact duplicate loss columns have a zero pairwise variance. Collapse only
+    # exact ties and expand all members back to their common result, never add noise.
+    groups=[]
+    for i in range(len(names)):
+        found=next((g for g in groups if np.array_equal(values[:,g[0]],values[:,i])),None)
+        if found is None: groups.append([i])
+        else: found.append(i)
+    if len(groups)==1:
+        return {'included':names,'size':size,'pvalues':{n:1. for n in names},'exact_ties':True}
+    mcs = MCS(values[:,[g[0] for g in groups]], size=size, reps=reps, block_size=block_size, method="R", bootstrap="circular", seed=seed)
     mcs.compute()
-    return {"included": [names[i] for i in mcs.included], "size": size,
-            "pvalues": {names[int(i)]: float(v) for i, v in mcs.pvalues.iloc[:, 0].items()}}
+    pvalues={names[j]:float(v) for i,v in mcs.pvalues.iloc[:,0].items() for j in groups[int(i)]}
+    if not all(np.isfinite(v) and 0<=v<=1 for v in pvalues.values()):
+        raise ValueError('nonfinite or invalid MCS result')
+    return {'included':[n for n in names if pvalues[n]>size],'size':size,'pvalues':pvalues,
+            'method':'R','bootstrap':'circular','block_size':block_size,'reps':reps,'seed':seed}

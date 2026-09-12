@@ -9,7 +9,7 @@ import pytest
 from torch import nn
 
 from intraday_volatility.fixed81_estimators import author_mlp, AuthorNormalization
-from intraday_volatility.fixed81_estimators import BestValidationWeights, fit_author_mlp, require_mps
+from intraday_volatility.fixed81_estimators import BestValidationWeights, fit_author_mlp, require_mps, NormalizedRows
 
 
 def author_classes():
@@ -102,3 +102,19 @@ def test_mlp_refuses_cpu_fallback_and_unavailable_gpu(monkeypatch):
     monkeypatch.setenv('PYTORCH_ENABLE_MPS_FALLBACK','0')
     monkeypatch.setattr(torch.backends.mps,'is_available',lambda:False)
     with pytest.raises(RuntimeError,match='CPU training is forbidden'): require_mps()
+
+
+def test_batched_normalization_keeps_exact_values_and_shuffle_order():
+    from torch.utils.data import DataLoader, Dataset
+    rng=np.random.default_rng(5); x=rng.normal(size=(105,7)); y=rng.normal(size=105)
+    batched=NormalizedRows(x,y,AuthorNormalization(x),AuthorNormalization(y))
+    class RowOnly(Dataset):
+        def __len__(self): return len(batched)
+        def __getitem__(self,i): return batched[i]
+    torch.manual_seed(42)
+    reference=list(DataLoader(RowOnly(),batch_size=32,shuffle=True))
+    torch.manual_seed(42)
+    actual=list(DataLoader(batched,batch_size=32,shuffle=True))
+    for (x1,y1),(x2,y2) in zip(reference,actual,strict=True):
+        torch.testing.assert_close(x1,x2,rtol=0,atol=0)
+        torch.testing.assert_close(y1,y2,rtol=0,atol=0)
