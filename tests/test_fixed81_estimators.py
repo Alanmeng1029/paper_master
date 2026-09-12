@@ -52,6 +52,18 @@ def test_native_lasso_memmap_equals_author_array_fit(tmp_path):
     assert actual.n_iter_==reference.n_iter_
 
 
+def test_bounded_population_statistics_match_author_and_ignore_validation(tmp_path):
+    rng=np.random.default_rng(4)
+    values=rng.normal(size=(20001,20,2))
+    mapped=np.memmap(tmp_path/'stats.bin',dtype='float64',mode='w+',shape=values.shape)
+    mapped[:]=values
+    reference=author_classes()['mean_var'](values)
+    actual=AuthorNormalization(mapped)
+    test=rng.normal(size=(7,20,2))+20
+    np.testing.assert_allclose(actual.transform(test),reference.preprocess(test),rtol=1e-12,atol=1e-12)
+    np.testing.assert_allclose(actual.inverse(test),reference.back(test),rtol=1e-12,atol=1e-12)
+
+
 def test_best_checkpoint_is_copy_and_restores_best_not_last():
     model=nn.Linear(2,1)
     stopping=BestValidationWeights(patience=2)

@@ -29,9 +29,24 @@ class AuthorNormalization:
     Constant features are an explicit error: do not silently insert a scaling
     epsilon absent from the author implementation.
     """
-    def __init__(self, training: np.ndarray):
-        self.mean = np.mean(training, axis=0)
-        self.variance = np.var(training, axis=0)
+    def __init__(self, training: np.ndarray, block_rows=8192):
+        if len(training)==0 or block_rows<1: raise ValueError('empty training statistics or invalid block size')
+        if len(training)<=block_rows:
+            self.mean = np.mean(training, axis=0)
+            self.variance = np.var(training, axis=0)
+        else:
+            # Same population moments as the author, in two bounded passes.
+            # Avoid np.var allocating another entire expanded training matrix.
+            total=np.zeros(training.shape[1:],dtype=np.float64)
+            for start in range(0,len(training),block_rows):
+                total+=np.sum(training[start:start+block_rows],axis=0,dtype=np.float64)
+            self.mean=total/len(training)
+            total.fill(0.)
+            for start in range(0,len(training),block_rows):
+                delta=training[start:start+block_rows]-self.mean
+                np.square(delta,out=delta)
+                total+=np.sum(delta,axis=0,dtype=np.float64)
+            self.variance=total/len(training)
         if not np.isfinite(self.mean).all() or not np.isfinite(self.variance).all() or (self.variance <= 0).any():
             raise ValueError('nonfinite or zero training variance')
 
@@ -86,7 +101,7 @@ class NormalizedRows(Dataset):
                 np.asarray(self.y_stats.transform(self.y[index]),dtype=np.float32))
 
 
-def fit_author_mlp(train_x,train_y,valid_x,valid_y,*,seed=42,epochs=200,batch_size=1024,patience=10,learning_rate=.001):
+def fit_author_mlp(train_x,train_y,valid_x,valid_y,*,seed=42,epochs=200,batch_size=1024,patience=10,learning_rate=.001,progress=None):
     """Fit only training rows; validate each epoch and restore best weights.
 
     Validation is evaluated in bounded batches with sample-weighted MSE, an
@@ -119,6 +134,7 @@ def fit_author_mlp(train_x,train_y,valid_x,valid_y,*,seed=42,epochs=200,batch_si
                 n+=len(y)
         loss=total/n
         history.append({'epoch':epoch,'validation_mse_standardized':loss})
+        if progress is not None: progress(history[-1])
         if stopping.update(loss,model,epoch): break
     stopping.restore(model); model.eval()
     return model,x_stats,y_stats,{'epochs':history,'best_epoch':stopping.best_epoch,
