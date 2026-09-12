@@ -17,25 +17,34 @@ a = p.parse_args()
 manifest = json.loads((a.run / "manifest.json").read_text())
 windows = json.loads((a.run / "window_audit.json").read_text())
 frame = pl.read_parquet(a.run / "predictions.parquet")
-if (manifest["bounded"] and not a.allow_bounded) or manifest["fixed_members"] != 81:
+if (manifest["bounded"] and not a.allow_bounded) or (not manifest['bounded'] and manifest["fixed_members"] != 81):
     raise ValueError("not a full fixed81 run")
 keys = ["ts_code", "trade_date", "session", "time_block"]
 assert frame.height == frame.unique(keys).height
 assert frame["window"].n_unique() == len(windows)
-assert frame["ts_code"].n_unique() == 81
-if not manifest['bounded']: assert len(windows) == 5
-assert windows[0]["train_rows_per_stock"] == 8000
+assert frame["ts_code"].n_unique() == manifest['fixed_members']
+lasso=manifest['model']=='lasso'
+if not manifest['bounded']: assert len(windows) == (19 if lasso else 5)
+assert windows[0]["train_rows_per_stock"] == (6400 if lasso else 8000)
 sample_path=a.run/'sample_audit.json'
 sample_audit=json.loads(sample_path.read_text()) if sample_path.exists() else None
 policy=sample_audit['zero_rv_policy'] if sample_audit else 'retain'
 cfg=yaml.safe_load(a.config.read_text())
+calendar=pl.read_parquet(Path(cfg['artifact_root'])/'reference/trading_calendar.parquet').filter(pl.col('is_observed_market_day')).sort('trade_date')['trade_date'].to_list()
+for i,w in enumerate(windows):
+    end=20+int(cfg['initial_train_days'])+i*int(cfg['lasso_update_days'] if lasso else cfg['update_days'])
+    start=end-int(cfg['lasso_train_days']) if lasso else 20
+    finish=min(len(calendar),end+int(cfg['lasso_update_days'] if lasso else cfg['update_days']))
+    assert w['window']==i and w['train_start']==str(calendar[start]) and w['first_test_origin']==str(calendar[end])
+    assert w['train_rows_per_stock']==(end-start)*(240//manifest['horizon'])
+    assert w['test_rows_per_stock']==(finish-end)*(240//manifest['horizon'])-int(finish==len(calendar))
 if sample_audit:
     assert policy == cfg['zero_rv_policy']
     obs_root=Path(cfg['artifact_root'])/cfg['fixed_observation_directory']/f"horizon={manifest['horizon']}"
     expected_tests=[]
     # Independent NumPy/Python reconstruction from the unchanged observation
     # grid, not trusting the training runner's counts or eligibility column.
-    for path in sorted(obs_root.glob('stock=*/observations.parquet')):
+    for path in sorted(obs_root.glob('stock=*/observations.parquet'))[:manifest['fixed_members']]:
         obs=pl.read_parquet(path)
         zero=obs['rv_zero_before_clip'].to_numpy()
         pair=(~zero[:-1] & ~zero[1:]) if policy=='origin-and-target' else np.ones(len(zero)-1,dtype=bool)
@@ -62,8 +71,8 @@ if sample_audit:
 for window in windows:
     subset = frame.filter(pl.col("window") == window["window"])
     counts = subset.group_by("ts_code").len()
-    assert counts.height == 81
-    if not sample_audit: assert counts["len"].to_list() == [window["test_rows_per_stock"]] * 81
+    assert counts.height == manifest['fixed_members']
+    if not sample_audit: assert counts["len"].to_list() == [window["test_rows_per_stock"]] * manifest['fixed_members']
 delta = frame["target_log_rv"].to_numpy() - frame["prediction_log_rv"].to_numpy()
 with np.errstate(over="raise", invalid="raise"):
     qlike = np.expm1(delta) - delta
@@ -71,11 +80,11 @@ with np.errstate(over="raise", invalid="raise"):
 assert np.isfinite(qlike).all() and np.isfinite(mse).all()
 stock_losses = frame.select("ts_code").with_columns(pl.Series("qlike", qlike), pl.Series("log_mse", mse)).group_by("ts_code").mean()
 report = {"model": manifest["model"], "scheme": manifest["scheme"],
-    "rows": frame.height, "stocks": 81, "windows":len(windows),
+    "rows": frame.height, "stocks": manifest['fixed_members'], "windows":len(windows),
     "stock_equal_qlike":stock_losses["qlike"].mean(),
     "stock_equal_log_mse":stock_losses["log_mse"].mean(),
     "label_policy":"native author full-sample clipped log RV",
-    "protocol":"20 full warmup days then 1000 full fitting days",
+    "protocol":"800-day rolling fit, 60-day updates; shared first origin after warmup+1000 days" if lasso else "20 full warmup days then 1000 full fitting days",
     "retrospective_preprocessing":True,"zero_rv_policy":policy,
     "author_deviation":policy!='retain'}
 atomic_json(report,a.run/"validation.json")
