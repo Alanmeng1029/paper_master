@@ -1,7 +1,8 @@
 # 作者对齐的 A 股固定池复现规范
 
-状态：**固定81观测已生产；OLS/HAR旧保留零值结果已完成，新剔零协议正在验收**。
-最新零值规则见 [零RV策略](ZERO_RV_POLICY_PENDING.md)。本目录是
+状态：**固定81观测已生产；30分钟OLS/HAR六项新剔零实验全量验收通过**。
+最新零值规则见 [零RV策略](ZERO_RV_POLICY_PENDING.md)，实测结果见
+[执行验收](ZERO_RV_EXECUTION.md)。LASSO及神经网络新口径全量尚未完成。本目录是
 `research_v3_author` 后续复现的当前权威说明；旧的动态 Liquid100 试产仅作诊断，
 不可作为最终基线结论。
 

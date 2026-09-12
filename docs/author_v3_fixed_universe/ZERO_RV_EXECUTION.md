@@ -32,3 +32,28 @@ MLP等模型后续接入口时必须先按同一掩码筛选训练/验证集，�
 
 注意：测试结果条件于当前及目标RV非零，不能与旧测试集分数直接作优劣比较；
 作者全样本截尾及全历史固定池选择的回溯性仍然保留。
+
+## 全量实际验收
+
+代码提交：`0ce2544`。六项均完整5窗、81只、696314条预测，独立重建原始零标记
+对应的训练及测试掩码，逐键核对目标日期与标签通过。跨六项的键、标签、窗口完全相同。
+
+| 模型 | 方案 | 股票等权QLIKE | log MSE | 秒 | Python峰值MiB |
+|---|---|---:|---:|---:|---:|
+| OLS | Universal | 0.372903 | 0.463206 | 124.16 | 1314.9 |
+| OLS | Single | 0.351906 | 0.456654 | 66.71 | 1221.0 |
+| OLS | Augmented | 0.299948 | 0.418642 | 316.17 | 1974.5 |
+| HAR | Universal | 0.533505 | 0.559436 | 21.14 | 682.2 |
+| HAR | Single | 0.515734 | 0.534471 | 10.84 | 687.9 |
+| HAR | Augmented | 0.376521 | 0.476268 | 27.68 | 694.2 |
+
+合计约9.4分钟；OLS Augmented高于旧记录229.14秒，不能据首窗便宣称所有全量任务
+性能无退化。此次增加筛选审计与系数保存，且未做同机交替重复benchmark，暂不能分解
+额外耗时来源。全部Python进程峰值仍低于8 GiB预算；表中不包含子Rust进程RSS。
+
+各实验保存 `models.json`（Single各405组、其余各5组）、`predictions.parquet`、
+`manifest.json`、`content_hashes.json`、`window_audit.json`、`sample_audit.json`、
+`validation.json`。验证不裁剪、不删除非有限损失：一旦出现即失败。
+
+原始区间不删除；旧零值保留协议保存在 `experiments_fixed81_reviewed`，新结果仅在
+`experiments_fixed81_zero_filtered`。本次未触碰GNNHAR，未执行LASSO/神经网络全量。
