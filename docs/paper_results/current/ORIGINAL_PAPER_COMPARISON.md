@@ -9,8 +9,8 @@
 | 日内共同性强且稳定，且优于日频共同性 | 日频均值0.2428、月度标准差0.1502；日内均值0.4475–0.5290、标准差0.0678–0.0701。日内减日频的六月时间块bootstrap 95% CI均严格大于0 | 支持 | “A股的日内共同性显著强于日频，且月度时变更小。” |
 | 收盘附近共同性最高，且与日内RV模式相反 | Eq. (5)-(6) RV水平逐股×时段回归：收盘时段在10/30/60分钟分别排24/24、8/8、3/4 | 不支持 | “A股样本中未发现原文的收盘共同性峰值。” |
 | Augmented 相对 Universal 的改善由股票共同性解释 | Fig. 8 中三频率的 Universal−Augmented 均为正，但没有随共同性五分位单调上升；30/60分钟反而大体下降 | 不支持 | “市场RV特征改善了OLS，但改善幅度不由更高的同期共同性解释。” |
-| MLP/神经网络优于线性与树模型 | 30、60分钟中 MLP Universal 的QLIKE最低：0.210893、0.180090，均优于已完成OLS/HAR/LASSO | 部分支持 | “MLP在已完成的线性模型、HAR和LASSO比较中表现最佳。”不能延伸为优于LSTM或XGBoost。 |
-| 池化训练（Universal）普遍提高预测 | OLS与HAR的Universal均差于Single；LASSO Universal的QLIKE好于Single，但Single存在极端尾部问题 | 不支持“普遍” | “单纯池化对OLS/HAR未带来改善；LASSO结果受Single尾部QLIKE问题影响。” |
+| MLP/神经网络优于线性与树模型 | 10/30/60分钟中 MLP Universal 的QLIKE最低：0.315139/0.210893/0.180090，均优于已完成OLS/HAR/LASSO | 部分支持 | “MLP在已完成的线性模型、HAR和LASSO比较中表现最佳。”不能延伸为优于LSTM或XGBoost。 |
+| 池化训练（Universal）普遍提高预测 | 10分钟OLS/HAR的Universal优于Single，30/60分钟则更差；LASSO Universal均好于Single，但Single存在极端尾部 | 不支持“普遍” | “单纯池化的效果依赖频率和模型，未呈现普遍改善。” |
 | 加入市场RV（Augmented）普遍提高预测 | OLS、HAR的Augmented在30/60分钟均优于Universal和Single；MLP Augmented略差于Universal，DM不显著；没有Augmented LASSO | 部分支持 | “市场RV显著改善OLS/HAR，但未改善MLP；增益具有模型依赖性。” |
 | 神经网络捕捉复杂交互、且不只是过拟合 | 没有特征敏感度、交互分析、多种子或未见股票迁移试验 | 不能判断 | 不作机制或抗过拟合声明。 |
 | 在未见股票上仍有效，支持 universal volatility mechanism | 未做训练股票与测试股票分离的迁移实验 | 不能判断 | 不使用“universal mechanism”结论。 |
@@ -21,6 +21,6 @@
 
 ## 已完成频率的预测细节
 
-30分钟：MLP Universal QLIKE 为 0.210893，MLP Augmented 为 0.211596，OLS Augmented 为 0.299948。60分钟对应数值为 0.180090、0.181555、0.271945。故 MLP Universal 在两个已完成频率中均为当前最优；但市场增强并未改善 MLP。
+10分钟：MLP Universal QLIKE 为 0.315139，MLP Augmented 为 0.320020，OLS Augmented 为 0.490876。30分钟对应数值为 0.210893、0.211596、0.299948；60分钟为 0.180090、0.181555、0.271945。故 MLP Universal 在三个频率中均为当前最优；但市场增强并未改善 MLP。
 
 OLS/HAR 的 Augmented 改善在两个频率中方向一致；这支持“市场共同成分对线性模型有预测增益”，但不支持原论文更宽泛的“多数模型均受益”。所有当前预测结论均条件于当前与目标RV非零，且固定池选择与全样本截尾含前视性质，不能直接等同于原论文美股数值。

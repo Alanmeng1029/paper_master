@@ -4,9 +4,9 @@
 
 已验收论文阶段结果见[结果稿](../paper_results/current/README.md)，文档定位见[分类入口](../INDEX.md)。
 
-1. 60分钟10项已全部验收并生成DM/MCS报告，见[60分钟结果](../paper_results/current/RESULTS_60MIN.md)。10分钟 OLS/HAR 三方案和 MLP Universal/Augmented 已全部验收；MLP Universal 五窗混合 batch 候选已组装并整体验收，QLIKE 为 0.315139，MLP Augmented 为 0.320020。优化后 LASSO Single/Universal 正在全量生产。
+1. 10/30/60分钟各十项候选均已全部验收并生成DM/MCS报告，阶段 A 已闭环。10分钟 MLP Universal QLIKE 为 0.315139，MLP Augmented 为 0.320020；LASSO Universal 为 0.649604，LASSO Single 为 19.715526。
 2. 60分钟已闭环；10分钟继续沿用同键、同标签、股票等权的共同报告及DM/MCS口径。
-3. 10分钟下一步为：完成并独立验收 LASSO Single/Universal，然后生成十候选共同样本、DM与MCS报告。生产调度允许 2至3 项独立实验并行；启动前记录已测峰值，没有实测时使用保守估计，合计不得超过 16 GiB。同时只允许一个 MPS 训练；内存约 11.2–11.7 GiB 的 10分钟 Universal LASSO 运行时，只搭配约 1–2 GiB 的轻任务。
+3. 生产调度允许 2至3 项独立实验并行；启动前记录已测峰值，没有实测时使用保守估计，合计不得超过 16 GiB。同时只允许一个 MPS 训练。
 4. Fig. 5 和 Fig. 8 已按原文 Eq. (5)-(6) RV水平口径重算。Fig. 5 使用逐股×时段回归和股票等权；Fig. 8 使用全样本股票共同性、股票内 OOS 观测等权和组内股票等权。原 log-RV/按月优先的探索产物保留追溯，不再用于正文结论。
    阶段 B 的唯一日频 RV 基础层已建立并独立验收；日频与三个日内频率已在同 104 个月、Eq. (5)-(6) RV水平口径下完成共同性比较与六月时间块 bootstrap。
 5. 再完成论文补充模型、日频与Intraday2Daily、解释性及扩展实验；补充模型必须单独标注来源。RU单独计算验收；无bid/ask不填RU-TC。

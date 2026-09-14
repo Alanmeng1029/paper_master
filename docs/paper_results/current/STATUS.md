@@ -19,7 +19,7 @@
 当前30分钟阶段结果中，MLP Universal的股票等权QLIKE为0.210893，OLS Augmented为0.299948。
 30分钟MLP Augmented也已验收（QLIKE 0.211596）。60分钟10项均已通过验收并完成共同样本报告：348,252条、81股票，MLP Universal最佳QLIKE为0.180090。见[60分钟结果](RESULTS_60MIN.md)。
 
-10分钟 OLS/HAR 三方案、MLP Universal/Augmented 均已生产和独立验收。MLP Universal 的股票等权 QLIKE 为 0.315139，MLP Augmented 为 0.320020；Universal 暂时领先。MLP Universal 由前三窗 batch 1024 和后两窗 batch 4096 组装，该混合执行参数已按用户决定作为候选保留并完整披露。LASSO Single/Universal 已启动优化后全量生产；完成和验收后才生成正式十候选 DM/MCS 报告。
+10分钟十项候选已全部生产、独立验收并完成共同样本 DM/MCS 报告。MLP Universal 的股票等权 QLIKE 为 0.315139，MLP Augmented 为 0.320020；Universal 领先。LASSO Universal 为 0.649604，LASSO Single 为 19.715526，后者的高方差尾部导致它虽进入 5% MCS，但平均损失并不具备竞争力。MLP Universal 由前三窗 batch 1024 和后两窗 batch 4096 组装，混合执行参数已完整披露。
 
 Fig. 5 证据不支持“收盘共同性最高”：10分钟收盘时段排 24/24，30分钟排 8/8，60分钟排 3/4。Fig. 8 中 Augmented 相对 Universal 在所有频率和五分位组均降低 QLIKE，但改善并未随共同性单调上升，因此不支持“市场增强的改善主要由更高共同性解释”。原 `reports_current/commonality/` 中的 Fig. 5/8 为探索性 log-RV/按月优先口径，已被上述两个 corrected 产物取代。
 
@@ -35,7 +35,7 @@ Daily2Daily 与 30 分钟 Intraday2Daily 已建立完全一致的 87,388 个次�
 
 1. 整理并冻结当前完成资产、文档和归档清单；
 2. 60分钟十项候选、独立验收与比较报告均已完成；
-3. 按[当前生产计划](../../planning/PRODUCTION_PLAN.md)完成10分钟 LASSO 生产验收，并生成十候选共同报告；
+3. 10分钟十项候选与共同报告已完成，阶段 A 闭环；
 4. 每个频率完成后生成共同样本报告；
 5. 最后补论文独有模型、日频及Intraday2Daily。
 
