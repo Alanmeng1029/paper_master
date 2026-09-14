@@ -48,8 +48,8 @@ def main():
     if min(args.normalized_cache_memory_gib,args.memmap_shuffle_buffer_gib)<0: raise ValueError('nonnegative cache limits required')
     if args.normalized_cache_memory_gib and not args.normalized_f32_cache: raise ValueError('memory cache requires normalized-f32-cache')
     if args.memmap_shuffle_buffer_gib and not args.normalized_f32_cache: raise ValueError('shuffle buffer requires normalized-f32-cache')
-    bounded=any(v is not None for v in limits) or args.window_index is not None
-    if bounded and args.output_root is None: raise ValueError('bounded validation needs explicit output root')
+    adapted=any(v is not None for v in limits) or args.window_index is not None
+    if adapted and args.output_root is None: raise ValueError('bounded validation or execution adaptation needs explicit output root')
     if args.normalized_f32_cache and args.output_root is None: raise ValueError('execution adaptation needs explicit output root')
     project=args.config.resolve().parent.parent
     cfg=yaml.safe_load(args.config.read_text()); root=project/cfg['artifact_root']
@@ -58,6 +58,9 @@ def main():
             'neural_learning_rate':0.001,'patience':10,'mlp_epochs':200,'validation_days':250}
     for key,value in locked.items():
         if cfg.get(key)!=value: raise ValueError(f'configuration differs from locked author MLP: {key}')
+    bounded=(args.max_stocks is not None or args.max_windows is not None
+             or args.window_index is not None
+             or (args.max_epochs is not None and args.max_epochs<int(cfg['mlp_epochs'])))
     batch_size=args.execution_batch_size or int(cfg['batch_size'])
     if batch_size<2: raise ValueError('batch size must support BatchNorm')
     if cfg['runtime']['device']!='mps': raise ValueError('MLP must use the Mac GPU configuration (device: mps)')
@@ -104,6 +107,7 @@ def main():
                 n=sum(int((~zero[c][:-1] & ~zero[c][1:])[start*bins:(end-int(cfg['validation_days']))*bins].sum()) for c in group)
                 if n%batch_size==1: singleton.append({'window':wi,'stocks':group,'training_rows':n})
         print({'model':'mlp','scheme':args.scheme,'horizon':horizon,'stocks':len(codes),'windows':len(window_specs),'width':width,
+               'bounded':bounded,
                'max_epochs':epochs,'first_test_origin':str(calendar[window_specs[0][1][1]]),
                'window_indices':[wi for wi,_ in window_specs],'execution_batch_size':batch_size,
                'normalized_f32_cache':args.normalized_f32_cache,
