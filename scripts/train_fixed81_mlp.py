@@ -35,6 +35,8 @@ def main():
     p.add_argument('--window-index',type=int)
     p.add_argument('--execution-batch-size',type=int)
     p.add_argument('--normalized-f32-cache',action='store_true')
+    p.add_argument('--normalized-cache-memory-gib',type=float,default=0.)
+    p.add_argument('--memmap-shuffle-buffer-gib',type=float,default=0.)
     p.add_argument('--output-root',type=Path)
     p.add_argument('--resume',action='store_true')
     p.add_argument('--dry-run',action='store_true')
@@ -43,6 +45,9 @@ def main():
     if any(v is not None and v<1 for v in limits): raise ValueError('positive bounds required')
     if args.window_index is not None and args.window_index<0: raise ValueError('nonnegative window index required')
     if args.window_index is not None and args.max_windows is not None: raise ValueError('choose window-index or max-windows')
+    if min(args.normalized_cache_memory_gib,args.memmap_shuffle_buffer_gib)<0: raise ValueError('nonnegative cache limits required')
+    if args.normalized_cache_memory_gib and not args.normalized_f32_cache: raise ValueError('memory cache requires normalized-f32-cache')
+    if args.memmap_shuffle_buffer_gib and not args.normalized_f32_cache: raise ValueError('shuffle buffer requires normalized-f32-cache')
     bounded=any(v is not None for v in limits) or args.window_index is not None
     if bounded and args.output_root is None: raise ValueError('bounded validation needs explicit output root')
     if args.normalized_f32_cache and args.output_root is None: raise ValueError('execution adaptation needs explicit output root')
@@ -102,6 +107,8 @@ def main():
                'max_epochs':epochs,'first_test_origin':str(calendar[window_specs[0][1][1]]),
                'window_indices':[wi for wi,_ in window_specs],'execution_batch_size':batch_size,
                'normalized_f32_cache':args.normalized_f32_cache,
+               'normalized_cache_memory_gib':args.normalized_cache_memory_gib,
+               'memmap_shuffle_buffer_gib':args.memmap_shuffle_buffer_gib,
                'validation_days':cfg['validation_days'],'seed':cfg['seed'],'refit':False,'device':device_name,'cpu_fallback':False,'batchnorm_singleton_cases':singleton})
         return
     binary=project/'rust/target/release/intraday-vol-features-v3-rust'
@@ -114,6 +121,8 @@ def main():
     identity={'hashes':hashes,'codes':codes,'scheme':args.scheme,'horizon':horizon,
               'windows':[window for _,window in window_specs],'window_indices':[wi for wi,_ in window_specs],
               'epochs':epochs,'execution_batch_size':batch_size,'normalized_f32_cache':args.normalized_f32_cache,
+              'normalized_cache_memory_gib':args.normalized_cache_memory_gib,
+              'memmap_shuffle_buffer_gib':args.memmap_shuffle_buffer_gib,
               'python':sys.version,'torch':str(torch.__version__),'numpy':np.__version__,'device':str(device),'cpu_fallback':False}
     # JSON round trip normalizes window tuples for strict resumed comparison.
     identity=json.loads(json.dumps(identity))
@@ -157,6 +166,7 @@ def main():
                     local_audits.extend(dict(row,window=window) for row in audits)
                     for split in ['train','validation']:
                         parts[split].select(columns+['target_log_rv']).write_parquet(tmp/f'{code}-{split}.parquet')
+                    parts['test'].select(['ts_code','trade_date','target_trade_date','session','time_block','target_log_rv',*columns]).write_parquet(tmp/f'{code}-test.parquet')
                 x,y=pack_training_slices([tmp/f'{c}-train.parquet' for c in group],columns,tmp/'train.bin')
                 vx,vy=pack_training_slices([tmp/f'{c}-validation.parquet' for c in group],columns,tmp/'valid.bin')
                 for code in group:
@@ -164,7 +174,9 @@ def main():
                 def progress(row): print({'window':window,'model':group_id,**row},flush=True)
                 model,xstats,ystats,audit=fit_author_mlp(x,y,vx,vy,seed=int(cfg['seed']),epochs=epochs,
                     batch_size=batch_size,patience=int(cfg['patience']),learning_rate=float(cfg['neural_learning_rate']),progress=progress,
-                    normalized_f32_cache=args.normalized_f32_cache)
+                    normalized_f32_cache=args.normalized_f32_cache,
+                    normalized_cache_memory_gib=args.normalized_cache_memory_gib,
+                    memmap_shuffle_buffer_gib=args.memmap_shuffle_buffer_gib)
                 model_root=window_root/'checkpoints'/group_id; model_root.mkdir(parents=True,exist_ok=True)
                 weights=model_root/'weights.pt'; stats=model_root/'normalization.npz'
                 # Portable checkpoint storage; all model computation remains MPS.
@@ -176,8 +188,8 @@ def main():
                 del x,y,vx,vy
                 (tmp/'train.bin').unlink(); (tmp/'valid.bin').unlink()
                 for code in group:
-                    parts,_=split_for_neural(feature(code),calendar,start,end,finish,bins,int(cfg['validation_days']))
-                    test=parts['test']; values=test.select(columns).to_numpy(); predicted=[]
+                    test_path=tmp/f'{code}-test.parquet'; test=pl.read_parquet(test_path); test_path.unlink()
+                    values=test.select(columns).to_numpy(); predicted=[]
                     with torch.no_grad():
                         for offset in range(0,len(values),batch_size):
                             batch=np.asarray(xstats.transform(values[offset:offset+batch_size]),dtype=np.float32)
@@ -205,6 +217,8 @@ def main():
         'windows':len(window_specs),'window_indices':[wi for wi,_ in window_specs],
         'execution_batch_size':batch_size,'author_batch_size':int(cfg['batch_size']),
         'normalized_f32_cache':args.normalized_f32_cache,
+        'normalized_cache_memory_gib':args.normalized_cache_memory_gib,
+        'memmap_shuffle_buffer_gib':args.memmap_shuffle_buffer_gib,
         'rows':result.height,'refit':False,'zero_rv_policy':policy,'author_deviation':True,'device':str(device),'cpu_fallback':False,
         'attempt_seconds':time.perf_counter()-started,'total_window_seconds':sum(w['seconds'] for w in window_audits),
         'peak_rss_bytes':max(w['peak_rss_bytes'] for w in window_audits),'identity':identity},dest/'manifest.json')

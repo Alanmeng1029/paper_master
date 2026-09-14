@@ -10,7 +10,7 @@ import tempfile
 import time
 import torch
 from torch import nn
-from torch.utils.data import Dataset, DataLoader
+from torch.utils.data import Dataset, DataLoader, Sampler
 from copy import deepcopy
 
 
@@ -138,6 +138,25 @@ class ArrayRows(Dataset):
         return np.asarray(self.x[indices],dtype=np.float32),np.asarray(self.y[indices],dtype=np.float32)
 
 
+class BufferedShuffleBatchSampler(Sampler):
+    """Shuffle rows within bounded contiguous buffers to avoid mmap thrash."""
+    def __init__(self, rows, batch_size, buffer_rows):
+        if min(rows,batch_size,buffer_rows)<1: raise ValueError('positive sampler sizes required')
+        if rows%batch_size==1: raise ValueError('BatchNorm singleton final batch')
+        self.rows,self.batch_size=rows,batch_size
+        self.buffer_rows=max(batch_size,(buffer_rows//batch_size)*batch_size)
+
+    def __len__(self): return (self.rows+self.batch_size-1)//self.batch_size
+
+    def __iter__(self):
+        starts=list(range(0,self.rows,self.buffer_rows))
+        for block in torch.randperm(len(starts)).tolist():
+            start=starts[block]; stop=min(start+self.buffer_rows,self.rows)
+            order=(torch.randperm(stop-start)+start).tolist()
+            for offset in range(0,len(order),self.batch_size):
+                yield order[offset:offset+self.batch_size]
+
+
 def normalized_batch_collate(batch):
     """Convert the batched Dataset result without per-row tensor stacking."""
     if not isinstance(batch, tuple) or len(batch) != 2:
@@ -147,7 +166,7 @@ def normalized_batch_collate(batch):
             torch.from_numpy(y) if isinstance(y, np.ndarray) else y)
 
 
-def fit_author_mlp(train_x,train_y,valid_x,valid_y,*,seed=42,epochs=200,batch_size=1024,patience=10,learning_rate=.001,progress=None,finite_check_interval=64,normalized_f32_cache=False):
+def fit_author_mlp(train_x,train_y,valid_x,valid_y,*,seed=42,epochs=200,batch_size=1024,patience=10,learning_rate=.001,progress=None,finite_check_interval=64,normalized_f32_cache=False,normalized_cache_memory_gib=0.,memmap_shuffle_buffer_gib=0.):
     """Fit only training rows; validate each epoch and restore best weights.
 
     Validation is evaluated in bounded batches with sample-weighted MSE, an
@@ -155,6 +174,7 @@ def fit_author_mlp(train_x,train_y,valid_x,valid_y,*,seed=42,epochs=200,batch_si
     Input split and sample policy are the caller's responsibility.
     """
     if min(len(train_y),len(valid_y),epochs,batch_size,finite_check_interval)<1: raise ValueError('empty fit or invalid limits')
+    if min(normalized_cache_memory_gib,memmap_shuffle_buffer_gib)<0: raise ValueError('nonnegative cache limits required')
     if batch_size<2 or len(train_y)%batch_size==1:
         raise ValueError('BatchNorm singleton last batch; explicit batching adaptation required')
     device=require_mps()
@@ -163,25 +183,38 @@ def fit_author_mlp(train_x,train_y,valid_x,valid_y,*,seed=42,epochs=200,batch_si
     y_stats=AuthorNormalization(train_y)
     cache=None
     if normalized_f32_cache:
-        cache=tempfile.TemporaryDirectory(prefix='fixed81-normalized-f32-')
-        cache_root=Path(cache.name)
-        cached_train_x=np.memmap(cache_root/'train.bin',dtype='float32',mode='w+',shape=train_x.shape,order='C')
-        cached_valid_x=np.memmap(cache_root/'valid.bin',dtype='float32',mode='w+',shape=valid_x.shape,order='C')
+        normalized_bytes=(train_x.size+valid_x.size)*np.dtype('float32').itemsize
+        cache_in_memory=normalized_cache_memory_gib>0 and normalized_bytes<=normalized_cache_memory_gib*2**30
+        if cache_in_memory:
+            cached_train_x=np.empty(train_x.shape,dtype=np.float32,order='C')
+            cached_valid_x=np.empty(valid_x.shape,dtype=np.float32,order='C')
+        else:
+            cache=tempfile.TemporaryDirectory(prefix='fixed81-normalized-f32-')
+            cache_root=Path(cache.name)
+            cached_train_x=np.memmap(cache_root/'train.bin',dtype='float32',mode='w+',shape=train_x.shape,order='C')
+            cached_valid_x=np.memmap(cache_root/'valid.bin',dtype='float32',mode='w+',shape=valid_x.shape,order='C')
         chunk_rows=max(batch_size,65536)
         for source,target in [(train_x,cached_train_x),(valid_x,cached_valid_x)]:
             for offset in range(0,len(source),chunk_rows):
                 target[offset:offset+chunk_rows]=np.asarray(x_stats.transform(source[offset:offset+chunk_rows]),dtype=np.float32)
-            target.flush()
+            if isinstance(target,np.memmap): target.flush()
             if isinstance(source,np.memmap): source._mmap.madvise(mmap.MADV_DONTNEED)
         cached_train_y=np.asarray(y_stats.transform(train_y),dtype=np.float32)
         cached_valid_y=np.asarray(y_stats.transform(valid_y),dtype=np.float32)
         train_data=ArrayRows(cached_train_x,cached_train_y)
         validation_data=ArrayRows(cached_valid_x,cached_valid_y)
     else:
+        normalized_bytes=0; cache_in_memory=False
         train_data=NormalizedRows(train_x,train_y,x_stats,y_stats)
         validation_data=NormalizedRows(valid_x,valid_y,x_stats,y_stats)
-    train=DataLoader(train_data,batch_size=batch_size,shuffle=True,
-                     collate_fn=normalized_batch_collate)
+    buffered_shuffle=normalized_f32_cache and not cache_in_memory and memmap_shuffle_buffer_gib>0
+    if buffered_shuffle:
+        buffer_rows=int(memmap_shuffle_buffer_gib*2**30/(train_x.shape[1]*np.dtype('float32').itemsize))
+        batch_sampler=BufferedShuffleBatchSampler(len(train_data),batch_size,buffer_rows)
+        train=DataLoader(train_data,batch_sampler=batch_sampler,collate_fn=normalized_batch_collate)
+    else:
+        buffer_rows=0
+        train=DataLoader(train_data,batch_size=batch_size,shuffle=True,collate_fn=normalized_batch_collate)
     validation=DataLoader(validation_data,batch_size=batch_size,shuffle=False,
                           collate_fn=normalized_batch_collate)
     model=author_mlp(train_x.shape[1]).to(device)
@@ -224,6 +257,12 @@ def fit_author_mlp(train_x,train_y,valid_x,valid_y,*,seed=42,epochs=200,batch_si
         'device':str(next(model.parameters()).device),'cpu_fallback':False,
         'mps_tensor_bytes':torch.mps.current_allocated_memory(),'mps_driver_bytes':torch.mps.driver_allocated_memory(),
         'normalized_f32_cache':normalized_f32_cache,
+        'normalized_cache_bytes':normalized_bytes,
+        'normalized_cache_storage':'memory' if cache_in_memory else ('memmap' if normalized_f32_cache else 'none'),
+        'normalized_cache_memory_gib_limit':normalized_cache_memory_gib,
+        'shuffle_policy':'buffered_random' if buffered_shuffle else 'global_random',
+        'shuffle_buffer_rows':buffer_rows,
+        'shuffle_buffer_gib_limit':memmap_shuffle_buffer_gib,
         'finite_check_interval_batches':finite_check_interval,
         'early_stop_tie_policy':'strict improvement; unavailable author helper',
         'validation_execution':'bounded batches with sample-weighted MSE'}

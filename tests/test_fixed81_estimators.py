@@ -9,7 +9,7 @@ import pytest
 from torch import nn
 
 from intraday_volatility.fixed81_estimators import author_mlp, AuthorNormalization
-from intraday_volatility.fixed81_estimators import BestValidationWeights, fit_author_mlp, require_mps, NormalizedRows, ArrayRows, normalized_batch_collate
+from intraday_volatility.fixed81_estimators import BestValidationWeights, fit_author_mlp, require_mps, NormalizedRows, ArrayRows, BufferedShuffleBatchSampler, normalized_batch_collate
 
 
 def author_classes():
@@ -134,3 +134,14 @@ def test_pre_normalized_float32_batches_match_direct_normalization():
     for (x1,y1),(x2,y2) in zip(expected,actual,strict=True):
         torch.testing.assert_close(x1,x2,rtol=0,atol=0)
         torch.testing.assert_close(y1,y2,rtol=0,atol=0)
+
+
+def test_buffered_shuffle_covers_each_row_once_without_singletons():
+    torch.manual_seed(42)
+    sampler=BufferedShuffleBatchSampler(rows=1030,batch_size=32,buffer_rows=257)
+    first=list(sampler); second=list(sampler)
+    assert len(first)==len(sampler)==33
+    assert sorted(i for batch in first for i in batch)==list(range(1030))
+    assert all(2<=len(batch)<=32 for batch in first)
+    assert first!=second
+    assert all(max(batch)-min(batch)<256 for batch in first[:-1])
