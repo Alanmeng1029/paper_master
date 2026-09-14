@@ -16,7 +16,7 @@
 当前30分钟阶段结果中，MLP Universal的股票等权QLIKE为0.210893，OLS Augmented为0.299948。
 30分钟MLP Augmented也已验收（QLIKE 0.211596）。60分钟10项均已通过验收并完成共同样本报告：348,252条、81股票，MLP Universal最佳QLIKE为0.180090。见[60分钟结果](RESULTS_60MIN.md)。
 
-10分钟OLS Single/Universal已完成：各2,085,481条。MLP Universal已产生五个窗口：前三窗为batch 1024，后两窗为经全量资源验收的batch 4096与float32规范化缓存；后两窗均通过独立验证。该混合batch结果按用户决定作为10分钟MLP Universal候选，batch差异仅作执行参数披露，不排除出比较；合并五窗和整体验证仍是入表前的完整性检查。OLS Augmented、HAR三项、LASSO两项与MLP Augmented尚待生产或验收。10分钟报告只会在十项候选齐全后生成。
+10分钟OLS三方案均已生产，各2,085,481条；Single/Universal已独立验收，Augmented待独立验收。MLP Universal已产生五个窗口：前三窗为batch 1024，后两窗为经全量资源验收的batch 4096与float32规范化缓存；后两窗均通过独立验证。该混合batch结果按用户决定作为10分钟MLP Universal候选，batch差异仅作执行参数披露，不排除出比较；合并五窗和整体验证仍是入表前的完整性检查。MLP Augmented五窗已用batch 4096及自适应内存/磁盘缓存完成，2,085,481条预测的独立验收通过，股票等权QLIKE为0.320020、log MSE为0.512569。HAR三项与LASSO两项尚待生产。10分钟报告只会在十项候选齐全后生成。
 
 论文表图见[冻结结果稿](README.md)，文档定位见[分类入口](../../INDEX.md)。
 
@@ -26,7 +26,7 @@
 
 1. 整理并冻结当前完成资产、文档和归档清单；
 2. 60分钟十项候选、独立验收与比较报告均已完成；
-3. 按[当前生产计划](../../planning/PRODUCTION_PLAN.md)完成10分钟剩余八项并生成共同报告；
+3. 按[当前生产计划](../../planning/PRODUCTION_PLAN.md)完成10分钟剩余验收、HAR/LASSO生产、MLP Universal组装，并生成共同报告；
 4. 每个频率完成后生成共同样本报告；
 5. 最后补论文独有模型、日频及Intraday2Daily。
 
