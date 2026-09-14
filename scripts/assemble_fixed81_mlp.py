@@ -70,7 +70,9 @@ def main() -> None:
         run_file = source_run(source)
         run = json.loads(run_file.read_text())
         identity = run["identity"]
-        indices = identity["window_indices"]
+        indices = identity.get("window_indices", list(range(len(identity["windows"]))))
+        if len(indices) != len(identity["windows"]) or len(set(indices)) != len(indices):
+            raise ValueError(f"invalid source window mapping in {run_file}")
         position = indices.index(index)
         window_specs.append(identity["windows"][position])
         source_identities.append(identity)
