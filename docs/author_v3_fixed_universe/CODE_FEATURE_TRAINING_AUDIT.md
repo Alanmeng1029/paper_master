@@ -81,4 +81,4 @@ A 股市场时钟适配见 [`README.md`](README.md)。本文件只判定当前�
 当前结论：固定81成员、30分钟观测及Rust特征已完成核验；OLS/HAR六项及LASSO两项
 非零样本协议全量通过独立样本验收。旧训练代码不能作baseline；LASSO Single的
 极端预测与4个未收敛拟合另见LASSO执行记录，不静默裁剪或改变作者参数。
-MLP已强制MPS，Universal真实数据首窗已验收、五窗全量运行中；全套论文模型/频率/扩展仍未完成。
+MLP已强制MPS，Universal真实数据五窗全量已完成并通过独立验收；MLP Augmented、其他频率与论文扩展仍未完成。

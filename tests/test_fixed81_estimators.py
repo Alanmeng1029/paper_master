@@ -9,7 +9,7 @@ import pytest
 from torch import nn
 
 from intraday_volatility.fixed81_estimators import author_mlp, AuthorNormalization
-from intraday_volatility.fixed81_estimators import BestValidationWeights, fit_author_mlp, require_mps, NormalizedRows
+from intraday_volatility.fixed81_estimators import BestValidationWeights, fit_author_mlp, require_mps, NormalizedRows, ArrayRows, normalized_batch_collate
 
 
 def author_classes():
@@ -114,7 +114,23 @@ def test_batched_normalization_keeps_exact_values_and_shuffle_order():
     torch.manual_seed(42)
     reference=list(DataLoader(RowOnly(),batch_size=32,shuffle=True))
     torch.manual_seed(42)
-    actual=list(DataLoader(batched,batch_size=32,shuffle=True))
+    actual=list(DataLoader(batched,batch_size=32,shuffle=True,collate_fn=normalized_batch_collate))
     for (x1,y1),(x2,y2) in zip(reference,actual,strict=True):
+        torch.testing.assert_close(x1,x2,rtol=0,atol=0)
+        torch.testing.assert_close(y1,y2,rtol=0,atol=0)
+
+
+def test_pre_normalized_float32_batches_match_direct_normalization():
+    from torch.utils.data import DataLoader
+    rng=np.random.default_rng(8); x=rng.normal(size=(129,11)); y=rng.normal(size=129)
+    xstats=AuthorNormalization(x); ystats=AuthorNormalization(y)
+    direct=NormalizedRows(x,y,xstats,ystats)
+    cached=ArrayRows(np.asarray(xstats.transform(x),dtype=np.float32),
+                     np.asarray(ystats.transform(y),dtype=np.float32))
+    torch.manual_seed(42)
+    expected=list(DataLoader(direct,batch_size=32,shuffle=True,collate_fn=normalized_batch_collate))
+    torch.manual_seed(42)
+    actual=list(DataLoader(cached,batch_size=32,shuffle=True,collate_fn=normalized_batch_collate))
+    for (x1,y1),(x2,y2) in zip(expected,actual,strict=True):
         torch.testing.assert_close(x1,x2,rtol=0,atol=0)
         torch.testing.assert_close(y1,y2,rtol=0,atol=0)

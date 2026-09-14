@@ -32,6 +32,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument('--config', type=Path, default=Path('configs/author_v3.yaml'))
     p.add_argument('--scheme', choices=['single','universal'], required=True)
+    p.add_argument('--horizon', type=int, choices=[10,30,60], default=30)
     p.add_argument('--max-windows', type=int)
     p.add_argument('--max-stocks', type=int)
     p.add_argument('--output-root', type=Path)
@@ -45,7 +46,9 @@ def main():
     project = args.config.resolve().parent.parent
     cfg = yaml.safe_load(args.config.read_text())
     root = project / cfg['artifact_root']
-    obs = root / cfg.get('fixed_observation_directory', 'observations_fixed81') / 'horizon=30'
+    horizon = args.horizon
+    bins = 240 // horizon
+    obs = root / cfg.get('fixed_observation_directory', 'observations_fixed81') / f'horizon={horizon}'
     zero_policy = cfg.get('zero_rv_policy', 'retain')
     if zero_policy not in ('retain', 'origin-and-target'): raise ValueError('unsupported zero policy')
     members_file = root / 'reference/fixed_universe/members.parquet'
@@ -56,7 +59,7 @@ def main():
     manifest = json.loads((obs/'manifest.json').read_text())
     if manifest.get('asset') != 'author_v3_fixed81_observations': raise ValueError('wrong observation asset')
     if manifest['config']['fixed_universe_id'] != cfg['fixed_universe']['id']: raise ValueError('wrong universe id')
-    if manifest['config']['horizon_minutes'] != 30: raise ValueError('wrong observation horizon')
+    if manifest['config']['horizon_minutes'] != horizon: raise ValueError('wrong observation horizon')
     if zero_policy != 'retain' and manifest['config'].get('zero_flag') != 'author_ffill_rv_equals_zero_before_clip_v1':
         raise ValueError('zero flag contract missing from observations')
     codes = members[:args.max_stocks] if args.max_stocks else members
@@ -67,16 +70,16 @@ def main():
         first=20+int(cfg['initial_train_days'])
         starts=list(range(first,len(calendar),int(cfg['lasso_update_days'])))
         print({'model':'lasso','scheme':args.scheme,'stocks':len(codes),'windows':len(starts),
-               'first_origin':str(calendar[first]),'train_rows_per_stock':8*int(cfg['lasso_train_days']),
-               'temporary_X_bytes':8*320*8*int(cfg['lasso_train_days'])*(1 if args.scheme=='single' else len(codes)),
-               'unfiltered_prediction_rows_upper_bound':((len(calendar)-first)*8-1)*len(codes),
+               'horizon':horizon,'first_origin':str(calendar[first]),'train_rows_per_stock':bins*int(cfg['lasso_train_days']),
+               'temporary_X_bytes':8*(2*20*bins)*bins*int(cfg['lasso_train_days'])*(1 if args.scheme=='single' else len(codes)),
+               'unfiltered_prediction_rows_upper_bound':((len(calendar)-first)*bins-1)*len(codes),
                'zero_rv_policy':zero_policy})
         return
-    destination = args.output_root or root / cfg.get('fixed_experiment_directory', 'experiments_fixed81_reviewed') / f'horizon=30/model=lasso/scheme={args.scheme}'
+    destination = args.output_root or root / cfg.get('fixed_experiment_directory', 'experiments_fixed81_reviewed') / f'horizon={horizon}/model=lasso/scheme={args.scheme}'
     if destination.exists() and not args.resume: raise ValueError(f'existing run cannot be overwritten: {destination}')
     inputs = [args.config.resolve(),Path(__file__).resolve(),project/'src/intraday_volatility/fixed81_contract.py',project/'src/intraday_volatility/fixed81_checkpoint.py',binary,market,members_file,obs/'manifest.json',project/'IntradayVoltility/hf_lasso.py',root/'reference/trading_calendar.parquet',*[obs/f'stock={code}/observations.parquet' for code in members]]
     hashes = {str(path):hashlib.sha256(path.read_bytes()).hexdigest() for path in inputs}
-    identity={'content_hashes':hashes,'codes':codes,'max_windows':args.max_windows,'scheme':args.scheme,
+    identity={'content_hashes':hashes,'codes':codes,'max_windows':args.max_windows,'scheme':args.scheme,'horizon':horizon,
               'python':sys.version,'sklearn':sklearn.__version__,'numpy':np.__version__,'zero_rv_policy':zero_policy}
     if destination.exists():
         prior=json.loads((destination/'run.json').read_text())
@@ -84,7 +87,7 @@ def main():
     else: destination.mkdir(parents=True)
     atomic_json({'status':'running','bounded':bounded,'identity':identity},destination/'run.json')
     started = time.perf_counter()
-    width, bins = 320, 8
+    width = 2 * 20 * bins
     columns = [f'f_{i:04}' for i in range(width)]
     all_predictions, audits, sample_audit = [], [], []
     def eligible(frame, window, split):
@@ -118,7 +121,7 @@ def main():
             tmp=Path(tmp_name)
             def feature(code):
                 output=tmp/'features.parquet'
-                subprocess.run([str(binary),'--input',str(obs/f'stock={code}/observations.parquet'),'--market-input',str(market),'--output',str(output),'--horizon','30','--model','lasso','--scheme','universal','--zero-policy',zero_policy],check=True,capture_output=True)
+                subprocess.run([str(binary),'--input',str(obs/f'stock={code}/observations.parquet'),'--market-input',str(market),'--output',str(output),'--horizon',str(horizon),'--model','lasso','--scheme','universal','--zero-policy',zero_policy],check=True,capture_output=True)
                 frame=pl.read_parquet(output)
                 output.unlink()
                 validate_features(frame,code,calendar,bins,columns)
@@ -181,7 +184,7 @@ def main():
     atomic_parquet(result,destination/'predictions.parquet')
     atomic_json(audits,destination/'window_audit.json')
     atomic_json({'zero_rv_policy':zero_policy,'zero_flag':'author_ffill_rv_equals_zero_before_clip_v1','author_deviation':zero_policy!='retain','splits':sample_audit},destination/'sample_audit.json')
-    atomic_json({'model':'lasso','scheme':args.scheme,'horizon':30,'fixed_members':len(codes),'bounded':bounded,'rows':result.height,'windows':len(audits),
+    atomic_json({'model':'lasso','scheme':args.scheme,'horizon':horizon,'fixed_members':len(codes),'bounded':bounded,'rows':result.height,'windows':len(audits),
         'attempt_seconds':time.perf_counter()-started,'total_window_seconds':sum(w['seconds'] for w in audits),
         'peak_rss_bytes':max(w['peak_rss_bytes'] for w in audits),
         'author_parameters':{'alpha':cfg['lasso_alpha'],'tol':cfg['lasso_tol'],'rolling_days':cfg['lasso_train_days'],'update_days':cfg['lasso_update_days']},

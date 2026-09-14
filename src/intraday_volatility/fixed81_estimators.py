@@ -3,7 +3,11 @@
 The sample eligibility policy belongs to the Rust sample contract, not here.
 """
 import numpy as np
+import mmap
 import os
+from pathlib import Path
+import tempfile
+import time
 import torch
 from torch import nn
 from torch.utils.data import Dataset, DataLoader
@@ -111,41 +115,95 @@ class NormalizedRows(Dataset):
                 np.asarray(self.y_stats.transform(self.y[index]),dtype=np.float32))
 
     def __getitems__(self, indices):
-        # PyTorch's documented batched Dataset fetch keeps the same sampler
-        # indices and default collate, but normalizes once per batch, not row.
+        # Fetch a whole sampled batch at once.  The custom collator below turns
+        # these two contiguous arrays into tensors directly; returning a list
+        # of row tuples would make default_collate rebuild 1,024 tiny tensors
+        # every optimizer step.
         x=np.asarray(self.x_stats.transform(self.x[indices]),dtype=np.float32)
         y=np.asarray(self.y_stats.transform(self.y[indices]),dtype=np.float32)
-        return list(zip(x,y))
+        return x,y
 
 
-def fit_author_mlp(train_x,train_y,valid_x,valid_y,*,seed=42,epochs=200,batch_size=1024,patience=10,learning_rate=.001,progress=None):
+class ArrayRows(Dataset):
+    """Batch an already normalized float32 array without repeated transforms."""
+    def __init__(self, x, y):
+        if len(x)!=len(y): raise ValueError('X/y row mismatch')
+        self.x,self.y=x,y
+
+    def __len__(self): return len(self.y)
+
+    def __getitem__(self,index): return self.x[index],self.y[index]
+
+    def __getitems__(self,indices):
+        return np.asarray(self.x[indices],dtype=np.float32),np.asarray(self.y[indices],dtype=np.float32)
+
+
+def normalized_batch_collate(batch):
+    """Convert the batched Dataset result without per-row tensor stacking."""
+    if not isinstance(batch, tuple) or len(batch) != 2:
+        raise ValueError("NormalizedRows must supply one (X, y) batch")
+    x, y = batch
+    return (torch.from_numpy(x) if isinstance(x, np.ndarray) else x,
+            torch.from_numpy(y) if isinstance(y, np.ndarray) else y)
+
+
+def fit_author_mlp(train_x,train_y,valid_x,valid_y,*,seed=42,epochs=200,batch_size=1024,patience=10,learning_rate=.001,progress=None,finite_check_interval=64,normalized_f32_cache=False):
     """Fit only training rows; validate each epoch and restore best weights.
 
     Validation is evaluated in bounded batches with sample-weighted MSE, an
     execution adaptation of the author's single validation batch. No refit.
     Input split and sample policy are the caller's responsibility.
     """
-    if min(len(train_y),len(valid_y),epochs,batch_size)<1: raise ValueError('empty fit or invalid limits')
+    if min(len(train_y),len(valid_y),epochs,batch_size,finite_check_interval)<1: raise ValueError('empty fit or invalid limits')
     if batch_size<2 or len(train_y)%batch_size==1:
         raise ValueError('BatchNorm singleton last batch; explicit batching adaptation required')
     device=require_mps()
     torch.manual_seed(seed)
     x_stats=AuthorNormalization(train_x)
     y_stats=AuthorNormalization(train_y)
-    train=DataLoader(NormalizedRows(train_x,train_y,x_stats,y_stats),batch_size=batch_size,shuffle=True)
-    validation=DataLoader(NormalizedRows(valid_x,valid_y,x_stats,y_stats),batch_size=batch_size,shuffle=False)
+    cache=None
+    if normalized_f32_cache:
+        cache=tempfile.TemporaryDirectory(prefix='fixed81-normalized-f32-')
+        cache_root=Path(cache.name)
+        cached_train_x=np.memmap(cache_root/'train.bin',dtype='float32',mode='w+',shape=train_x.shape,order='C')
+        cached_valid_x=np.memmap(cache_root/'valid.bin',dtype='float32',mode='w+',shape=valid_x.shape,order='C')
+        chunk_rows=max(batch_size,65536)
+        for source,target in [(train_x,cached_train_x),(valid_x,cached_valid_x)]:
+            for offset in range(0,len(source),chunk_rows):
+                target[offset:offset+chunk_rows]=np.asarray(x_stats.transform(source[offset:offset+chunk_rows]),dtype=np.float32)
+            target.flush()
+            if isinstance(source,np.memmap): source._mmap.madvise(mmap.MADV_DONTNEED)
+        cached_train_y=np.asarray(y_stats.transform(train_y),dtype=np.float32)
+        cached_valid_y=np.asarray(y_stats.transform(valid_y),dtype=np.float32)
+        train_data=ArrayRows(cached_train_x,cached_train_y)
+        validation_data=ArrayRows(cached_valid_x,cached_valid_y)
+    else:
+        train_data=NormalizedRows(train_x,train_y,x_stats,y_stats)
+        validation_data=NormalizedRows(valid_x,valid_y,x_stats,y_stats)
+    train=DataLoader(train_data,batch_size=batch_size,shuffle=True,
+                     collate_fn=normalized_batch_collate)
+    validation=DataLoader(validation_data,batch_size=batch_size,shuffle=False,
+                          collate_fn=normalized_batch_collate)
     model=author_mlp(train_x.shape[1]).to(device)
     optimizer=torch.optim.Adam(model.parameters(),lr=learning_rate,eps=1e-8)
     stopping=BestValidationWeights(patience)
     history=[]
     for epoch in range(epochs):
+        epoch_started=time.perf_counter()
         model.train()
-        for x,y in train:
+        for batch_index,(x,y) in enumerate(train):
             x=x.to(device); y=y.to(device)
             optimizer.zero_grad()
             loss=nn.functional.mse_loss(model(x).view(-1),y.view(-1))
-            if not torch.isfinite(loss): raise ValueError('nonfinite training loss')
+            # Calling Tensor.__bool__ synchronizes MPS.  Sampling this check
+            # keeps the same nonfinite guard without serializing every small
+            # optimizer step behind a CPU round-trip.
+            if batch_index % finite_check_interval == 0 and not torch.isfinite(loss).item():
+                raise ValueError('nonfinite training loss')
             loss.backward(); optimizer.step()
+        if not torch.isfinite(loss).item(): raise ValueError('nonfinite training loss')
+        torch.mps.synchronize(); training_seconds=time.perf_counter()-epoch_started
+        validation_started=time.perf_counter()
         model.eval(); total=0.; n=0
         with torch.no_grad():
             for x,y in validation:
@@ -153,14 +211,21 @@ def fit_author_mlp(train_x,train_y,valid_x,valid_y,*,seed=42,epochs=200,batch_si
                 total+=nn.functional.mse_loss(model(x).view(-1),y.view(-1),reduction='sum').item()
                 n+=len(y)
         loss=total/n
-        history.append({'epoch':epoch,'validation_mse_standardized':loss})
+        validation_seconds=time.perf_counter()-validation_started
+        history.append({'epoch':epoch,'validation_mse_standardized':loss,
+                        'training_seconds':training_seconds,'validation_seconds':validation_seconds,
+                        'epoch_seconds':time.perf_counter()-epoch_started})
         if progress is not None: progress(history[-1])
         if stopping.update(loss,model,epoch): break
     stopping.restore(model); model.eval()
     torch.mps.synchronize()
-    return model,x_stats,y_stats,{'epochs':history,'best_epoch':stopping.best_epoch,
+    audit={'epochs':history,'best_epoch':stopping.best_epoch,
         'best_validation_loss':stopping.best_loss,'refit':False,
         'device':str(next(model.parameters()).device),'cpu_fallback':False,
         'mps_tensor_bytes':torch.mps.current_allocated_memory(),'mps_driver_bytes':torch.mps.driver_allocated_memory(),
+        'normalized_f32_cache':normalized_f32_cache,
+        'finite_check_interval_batches':finite_check_interval,
         'early_stop_tie_policy':'strict improvement; unavailable author helper',
         'validation_execution':'bounded batches with sample-weighted MSE'}
+    if cache is not None: cache.cleanup()
+    return model,x_stats,y_stats,audit

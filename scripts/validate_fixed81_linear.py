@@ -25,7 +25,8 @@ assert frame["window"].n_unique() == len(windows)
 assert frame["ts_code"].n_unique() == manifest['fixed_members']
 lasso=manifest['model']=='lasso'
 if not manifest['bounded']: assert len(windows) == (19 if lasso else 5)
-assert windows[0]["train_rows_per_stock"] == (6400 if lasso else 8000)
+bins = 240 // manifest['horizon']
+assert windows[0]["train_rows_per_stock"] == (800 * bins if lasso else 1000 * bins)
 sample_path=a.run/'sample_audit.json'
 sample_audit=json.loads(sample_path.read_text()) if sample_path.exists() else None
 policy=sample_audit['zero_rv_policy'] if sample_audit else 'retain'
@@ -36,8 +37,8 @@ for i,w in enumerate(windows):
     start=end-int(cfg['lasso_train_days']) if lasso else 20
     finish=min(len(calendar),end+int(cfg['lasso_update_days'] if lasso else cfg['update_days']))
     assert w['window']==i and w['train_start']==str(calendar[start]) and w['first_test_origin']==str(calendar[end])
-    assert w['train_rows_per_stock']==(end-start)*(240//manifest['horizon'])
-    assert w['test_rows_per_stock']==(finish-end)*(240//manifest['horizon'])-int(finish==len(calendar))
+    assert w['train_rows_per_stock']==(end-start)*bins
+    assert w['test_rows_per_stock']==(finish-end)*bins-int(finish==len(calendar))
 if sample_audit:
     assert policy == cfg['zero_rv_policy']
     obs_root=Path(cfg['artifact_root'])/cfg['fixed_observation_directory']/f"horizon={manifest['horizon']}"
@@ -56,7 +57,7 @@ if sample_audit:
             train=origins.filter((pl.col('trade_date')>=start)&(pl.col('trade_date')<end))
             test=origins.filter(pl.col('trade_date')>=end)
             days=obs['trade_date'].unique(maintain_order=True).to_list()
-            finish=days.index(end)+(w['test_rows_per_stock']+1)//(240//manifest['horizon'])
+            finish=days.index(end)+(w['test_rows_per_stock']+1)//bins
             if finish<len(days): test=test.filter(pl.col('trade_date')<days[finish])
             for split,part in [('train',train),('test',test)]:
                 row=[r for r in sample_audit['splits'] if r['window']==w['window'] and r['split']==split and r['ts_code']==obs['ts_code'][0]]

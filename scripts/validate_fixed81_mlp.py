@@ -18,18 +18,19 @@ from intraday_volatility.fixed81_checkpoint import verify_window
 from intraday_volatility.io import atomic_json
 
 
-def oracle(stock, market, augmented):
+def oracle(stock, market, augmented, horizon=30):
     own=stock['log_rv'].to_numpy()
-    windows=np.lib.stride_tricks.sliding_window_view(own,160)[:-1]
+    p=20*(240//horizon)
+    windows=np.lib.stride_tricks.sliding_window_view(own,p)[:-1]
     if augmented:
-        other=np.lib.stride_tricks.sliding_window_view(market,160)[:-1]
-        x=np.stack([windows,other],axis=2).reshape(len(windows),320)
+        other=np.lib.stride_tricks.sliding_window_view(market,p)[:-1]
+        x=np.stack([windows,other],axis=2).reshape(len(windows),2*p)
     else: x=windows
     zero=stock['rv_zero_before_clip'].to_numpy()
-    keys=stock.slice(159,stock.height-160).select('ts_code','trade_date','session','time_block').with_columns(
-        pl.Series('target_trade_date',stock['trade_date'][160:]),
-        pl.Series('target_log_rv',own[160:]),
-        pl.Series('eligible',~zero[159:-1]&~zero[160:]))
+    keys=stock.slice(p-1,stock.height-p).select('ts_code','trade_date','session','time_block').with_columns(
+        pl.Series('target_trade_date',stock['trade_date'][p:]),
+        pl.Series('target_log_rv',own[p:]),
+        pl.Series('eligible',~zero[p-1:-1]&~zero[p:]))
     return x,keys
 
 
@@ -41,7 +42,8 @@ def main():
     args=p.parse_args()
     cfg=yaml.safe_load(args.config.read_text()); root=args.config.resolve().parent.parent/cfg['artifact_root']
     manifest=json.loads((args.run/'manifest.json').read_text())
-    if manifest['model']!='mlp' or manifest['refit'] or manifest['horizon']!=30: raise ValueError('wrong MLP protocol')
+    if manifest['model']!='mlp' or manifest['refit'] or manifest['horizon'] not in (10,30,60): raise ValueError('wrong MLP protocol')
+    horizon=manifest['horizon']; bins=240//horizon
     if manifest['bounded'] and not args.allow_bounded: raise ValueError('not a full production run')
     if not manifest['bounded'] and (manifest['fixed_members']!=81 or manifest['windows']!=5): raise ValueError('incomplete full run')
     for name,expected in manifest['identity']['hashes'].items():
@@ -52,7 +54,7 @@ def main():
     all_codes=pl.read_parquet(root/'reference/fixed_universe/members.parquet')['ts_code'].sort().to_list()
     codes=all_codes[:manifest['fixed_members']]
     assert manifest['identity']['codes']==codes
-    obs=root/cfg['fixed_observation_directory']/'horizon=30'
+    obs=root/cfg['fixed_observation_directory']/f'horizon={horizon}'
     market=pl.read_parquet(obs/'market_observations.parquet')['market_log_rv'].to_numpy()
     calendar=pl.read_parquet(root/'reference/trading_calendar.parquet').filter(pl.col('is_observed_market_day')).sort('trade_date')['trade_date'].to_list()
     predictions=pl.read_parquet(args.run/'predictions.parquet')
@@ -63,14 +65,16 @@ def main():
     samples=json.loads((args.run/'sample_audit.json').read_text())
     assert samples['zero_rv_policy']=='origin-and-target'
     assert len(audits)==manifest['windows']
+    window_indices=manifest.get('window_indices',list(range(len(audits))))
+    assert len(window_indices)==len(audits) and len(set(window_indices))==len(window_indices)
     expected_rows=[]; max_prediction_difference=0.; max_mean_difference=0.; max_variance_difference=0.
-    for wi,audit in enumerate(audits):
+    for wi,audit in zip(window_indices,audits,strict=True):
         end=1020+250*wi; start=20; validation_start=end-250; finish=min(end+250,len(calendar))
         assert audit['window']==wi and audit['train_start']==str(calendar[start])
         assert audit['validation_start']==str(calendar[validation_start]) and audit['first_test_origin']==str(calendar[end])
-        assert audit['train_rows_per_stock']==(validation_start-start)*8
-        assert audit['validation_rows_per_stock']==250*8
-        assert audit['test_rows_per_stock']==(finish-end)*8-int(finish==len(calendar))
+        assert audit['train_rows_per_stock']==(validation_start-start)*bins
+        assert audit['validation_rows_per_stock']==250*bins
+        assert audit['test_rows_per_stock']==(finish-end)*bins-int(finish==len(calendar))
         window_root=args.run/f'window={wi}'; verify_window(window_root,audit['output_hashes'])
         stored=pl.read_parquet(window_root/'predictions.parquet')
         assert stored.sort(key_columns).equals(predictions.filter(pl.col('window')==wi).sort(key_columns))
@@ -84,7 +88,7 @@ def main():
             weight_file=next(window_root/name for name in checkpoints if name.endswith('/weights.pt'))
             stats_file=next(window_root/name for name in checkpoints if name.endswith('/normalization.npz'))
             stats=np.load(stats_file)
-            width=320 if manifest['scheme']=='augmented' else 160
+            width=2*20*bins if manifest['scheme']=='augmented' else 20*bins
             assert entry['feature_columns']==[f'f_{i:04}' for i in range(width)]
             model=author_mlp(width).to(device); model.load_state_dict(torch.load(weight_file,map_location='cpu',weights_only=True)); model.eval()
             assert entry['training_audit']['device'].startswith('mps') and entry['training_audit']['cpu_fallback'] is False
@@ -92,11 +96,11 @@ def main():
 
             def load(code):
                 stock=pl.read_parquet(obs/f'stock={code}/observations.parquet')
-                x,keys=oracle(stock,market,width==320)
-                position=np.arange(159,stock.height-1)
+                x,keys=oracle(stock,market,width==2*20*bins,horizon)
+                position=np.arange(20*bins-1,stock.height-1)
                 masks={}
                 for split,left,right in [('train',start,validation_start),('validation',validation_start,end),('test',end,finish)]:
-                    grid=(position>=left*8)&(position<right*8)
+                    grid=(position>=left*bins)&(position<right*bins)
                     masks[split]=grid & keys['eligible'].to_numpy()
                 return x,keys,masks
 
@@ -105,7 +109,7 @@ def main():
                 for split,left,right in [('train',start,validation_start),('validation',validation_start,end),('test',end,finish)]:
                     rows=[r for r in samples['splits'] if r['window']==wi and r['ts_code']==code and r['split']==split]
                     assert len(rows)==1
-                    expected=(right-left)*8-int(right==len(calendar))
+                    expected=(right-left)*bins-int(right==len(calendar))
                     assert rows[0]['grid_rows']==expected and rows[0]['retained']==int(masks[split].sum())
                     assert rows[0]['excluded']==expected-int(masks[split].sum())
                 tx=x[masks['train']]; ty=keys['target_log_rv'].to_numpy()[masks['train']]

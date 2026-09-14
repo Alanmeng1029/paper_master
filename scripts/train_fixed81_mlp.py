@@ -28,17 +28,24 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument('--config',type=Path,default=Path('configs/author_v3_mlp_mps.yaml'))
     p.add_argument('--scheme',choices=['single','universal','augmented'],required=True)
+    p.add_argument('--horizon',type=int,choices=[10,30,60],default=30)
     p.add_argument('--max-stocks',type=int)
     p.add_argument('--max-windows',type=int)
     p.add_argument('--max-epochs',type=int)
+    p.add_argument('--window-index',type=int)
+    p.add_argument('--execution-batch-size',type=int)
+    p.add_argument('--normalized-f32-cache',action='store_true')
     p.add_argument('--output-root',type=Path)
     p.add_argument('--resume',action='store_true')
     p.add_argument('--dry-run',action='store_true')
     args=p.parse_args()
-    limits=[args.max_stocks,args.max_windows,args.max_epochs]
+    limits=[args.max_stocks,args.max_windows,args.max_epochs,args.execution_batch_size]
     if any(v is not None and v<1 for v in limits): raise ValueError('positive bounds required')
-    bounded=any(v is not None for v in limits)
+    if args.window_index is not None and args.window_index<0: raise ValueError('nonnegative window index required')
+    if args.window_index is not None and args.max_windows is not None: raise ValueError('choose window-index or max-windows')
+    bounded=any(v is not None for v in limits) or args.window_index is not None
     if bounded and args.output_root is None: raise ValueError('bounded validation needs explicit output root')
+    if args.normalized_f32_cache and args.output_root is None: raise ValueError('execution adaptation needs explicit output root')
     project=args.config.resolve().parent.parent
     cfg=yaml.safe_load(args.config.read_text()); root=project/cfg['artifact_root']
     locked={'mlp_hidden':[128,32],'mlp_activation':'leaky_relu','mlp_negative_slope':0.2,
@@ -46,16 +53,23 @@ def main():
             'neural_learning_rate':0.001,'patience':10,'mlp_epochs':200,'validation_days':250}
     for key,value in locked.items():
         if cfg.get(key)!=value: raise ValueError(f'configuration differs from locked author MLP: {key}')
+    batch_size=args.execution_batch_size or int(cfg['batch_size'])
+    if batch_size<2: raise ValueError('batch size must support BatchNorm')
     if cfg['runtime']['device']!='mps': raise ValueError('MLP must use the Mac GPU configuration (device: mps)')
-    device=require_mps()
+    # A dry run is a read-only resource estimate and remains useful from a
+    # shell where MPS is hidden. Actual fitting still refuses every CPU path.
+    device=None if args.dry_run else require_mps()
+    device_name='mps' if torch.backends.mps.is_available() else 'unavailable'
     torch.set_num_threads(int(cfg['runtime']['threads']))
-    obs=root/cfg['fixed_observation_directory']/'horizon=30'
+    horizon=args.horizon
+    bins=240//horizon
+    obs=root/cfg['fixed_observation_directory']/f'horizon={horizon}'
     members_file=root/'reference/fixed_universe/members.parquet'
     members=pl.read_parquet(members_file)['ts_code'].sort().to_list()
     if len(members)!=81 or len(set(members))!=81: raise ValueError('wrong fixed81 inventory')
     if sorted(p.parent.name[6:] for p in obs.glob('stock=*/observations.parquet'))!=members: raise ValueError('observation inventory mismatch')
     manifest=json.loads((obs/'manifest.json').read_text())
-    if manifest['asset']!='author_v3_fixed81_observations' or manifest['config']['fixed_universe_id']!=cfg['fixed_universe']['id'] or manifest['config']['horizon_minutes']!=30:
+    if manifest['asset']!='author_v3_fixed81_observations' or manifest['config']['fixed_universe_id']!=cfg['fixed_universe']['id'] or manifest['config']['horizon_minutes']!=horizon:
         raise ValueError('wrong observation identity')
     policy=cfg['zero_rv_policy']
     if policy!='origin-and-target' or manifest['config'].get('zero_flag')!='author_ffill_rv_equals_zero_before_clip_v1':
@@ -63,25 +77,32 @@ def main():
     codes=members[:args.max_stocks] if args.max_stocks else members
     calendar_file=root/'reference/trading_calendar.parquet'
     calendar=pl.read_parquet(calendar_file).filter(pl.col('is_observed_market_day')).sort('trade_date')['trade_date'].to_list()
-    windows=list(fitting_windows(len(calendar),int(cfg['initial_train_days']),int(cfg['update_days'])))
-    if args.max_windows: windows=windows[:args.max_windows]
+    all_windows=list(fitting_windows(len(calendar),int(cfg['initial_train_days']),int(cfg['update_days'])))
+    window_specs=list(enumerate(all_windows))
+    if args.window_index is not None:
+        if args.window_index>=len(window_specs): raise ValueError('window index out of range')
+        window_specs=[window_specs[args.window_index]]
+    elif args.max_windows:
+        window_specs=window_specs[:args.max_windows]
     epochs=args.max_epochs or int(cfg['mlp_epochs'])
     if epochs>int(cfg['mlp_epochs']): raise ValueError('pilot epoch cap cannot exceed formal specification')
-    width=320 if args.scheme=='augmented' else 160
+    width=20*bins*(2 if args.scheme=='augmented' else 1)
     columns=[f'f_{i:04}' for i in range(width)]
     if args.dry_run:
         # Diagnostic only: independently count eligible rows to detect the
         # author's BatchNorm singleton failure before a costly training run.
         zero={c:pl.read_parquet(obs/f'stock={c}/observations.parquet',columns=['rv_zero_before_clip'])['rv_zero_before_clip'].to_numpy() for c in codes}
         singleton=[]
-        for wi,(start,end,_) in enumerate(windows):
+        for wi,(start,end,_) in window_specs:
             groups=[[c] for c in codes] if args.scheme=='single' else [codes]
             for group in groups:
-                n=sum(int((~zero[c][:-1] & ~zero[c][1:])[start*8:(end-int(cfg['validation_days']))*8].sum()) for c in group)
-                if n%int(cfg['batch_size'])==1: singleton.append({'window':wi,'stocks':group,'training_rows':n})
-        print({'model':'mlp','scheme':args.scheme,'stocks':len(codes),'windows':len(windows),'width':width,
-               'max_epochs':epochs,'first_test_origin':str(calendar[windows[0][1]]),
-               'validation_days':cfg['validation_days'],'seed':cfg['seed'],'refit':False,'device':str(device),'cpu_fallback':False,'batchnorm_singleton_cases':singleton})
+                n=sum(int((~zero[c][:-1] & ~zero[c][1:])[start*bins:(end-int(cfg['validation_days']))*bins].sum()) for c in group)
+                if n%batch_size==1: singleton.append({'window':wi,'stocks':group,'training_rows':n})
+        print({'model':'mlp','scheme':args.scheme,'horizon':horizon,'stocks':len(codes),'windows':len(window_specs),'width':width,
+               'max_epochs':epochs,'first_test_origin':str(calendar[window_specs[0][1][1]]),
+               'window_indices':[wi for wi,_ in window_specs],'execution_batch_size':batch_size,
+               'normalized_f32_cache':args.normalized_f32_cache,
+               'validation_days':cfg['validation_days'],'seed':cfg['seed'],'refit':False,'device':device_name,'cpu_fallback':False,'batchnorm_singleton_cases':singleton})
         return
     binary=project/'rust/target/release/intraday-vol-features-v3-rust'
     market=obs/'market_observations.parquet'
@@ -90,18 +111,20 @@ def main():
             project/'IntradayVoltility/hf_dnn.py',*[project/'src/intraday_volatility'/s for s in sources],
             *[obs/f'stock={code}/observations.parquet' for code in members]]
     hashes={str(p):digest(p) for p in inputs}
-    identity={'hashes':hashes,'codes':codes,'scheme':args.scheme,'windows':windows,'epochs':epochs,
+    identity={'hashes':hashes,'codes':codes,'scheme':args.scheme,'horizon':horizon,
+              'windows':[window for _,window in window_specs],'window_indices':[wi for wi,_ in window_specs],
+              'epochs':epochs,'execution_batch_size':batch_size,'normalized_f32_cache':args.normalized_f32_cache,
               'python':sys.version,'torch':str(torch.__version__),'numpy':np.__version__,'device':str(device),'cpu_fallback':False}
     # JSON round trip normalizes window tuples for strict resumed comparison.
     identity=json.loads(json.dumps(identity))
-    dest=args.output_root or root/cfg['fixed_experiment_directory']/f'horizon=30/model=mlp/scheme={args.scheme}'
+    dest=args.output_root or root/cfg['fixed_experiment_directory']/f'horizon={horizon}/model=mlp/scheme={args.scheme}'
     if dest.exists():
         if not args.resume: raise ValueError('existing run requires explicit verified resume')
         verify_identity(json.loads((dest/'run.json').read_text()).get('identity'),identity)
     else: dest.mkdir(parents=True)
     atomic_json({'status':'running','identity':identity},dest/'run.json')
     started=time.perf_counter(); all_predictions=[]; window_audits=[]; sample_audits=[]
-    for window,(start,end,finish) in enumerate(windows):
+    for window,(start,end,finish) in window_specs:
         window_root=dest/f'window={window}'
         marker=window_root/'complete.json'
         if marker.exists():
@@ -121,16 +144,16 @@ def main():
             def feature(code):
                 output=tmp/'feature.parquet'
                 subprocess.run([str(binary),'--input',str(obs/f'stock={code}/observations.parquet'),
-                    '--market-input',str(market),'--output',str(output),'--horizon','30','--model','mlp',
+                    '--market-input',str(market),'--output',str(output),'--horizon',str(horizon),'--model','mlp',
                     '--scheme','augmented' if args.scheme=='augmented' else 'universal','--zero-policy',policy],check=True,capture_output=True)
                 frame=pl.read_parquet(output); output.unlink()
                 if sorted(c for c in frame.columns if c.startswith('f_'))!=columns: raise ValueError('wrong MLP feature order/width')
-                validate_features(frame,code,calendar,8,columns)
+                validate_features(frame,code,calendar,bins,columns)
                 return frame
             for group in groups:
                 group_id=group[0] if args.scheme=='single' else 'pooled'
                 for code in group:
-                    parts,audits=split_for_neural(feature(code),calendar,start,end,finish,8,int(cfg['validation_days']))
+                    parts,audits=split_for_neural(feature(code),calendar,start,end,finish,bins,int(cfg['validation_days']))
                     local_audits.extend(dict(row,window=window) for row in audits)
                     for split in ['train','validation']:
                         parts[split].select(columns+['target_log_rv']).write_parquet(tmp/f'{code}-{split}.parquet')
@@ -140,23 +163,24 @@ def main():
                     for split in ['train','validation']: (tmp/f'{code}-{split}.parquet').unlink()
                 def progress(row): print({'window':window,'model':group_id,**row},flush=True)
                 model,xstats,ystats,audit=fit_author_mlp(x,y,vx,vy,seed=int(cfg['seed']),epochs=epochs,
-                    batch_size=int(cfg['batch_size']),patience=int(cfg['patience']),learning_rate=float(cfg['neural_learning_rate']),progress=progress)
+                    batch_size=batch_size,patience=int(cfg['patience']),learning_rate=float(cfg['neural_learning_rate']),progress=progress,
+                    normalized_f32_cache=args.normalized_f32_cache)
                 model_root=window_root/'checkpoints'/group_id; model_root.mkdir(parents=True,exist_ok=True)
                 weights=model_root/'weights.pt'; stats=model_root/'normalization.npz'
                 # Portable checkpoint storage; all model computation remains MPS.
                 torch.save({name:value.detach().cpu() for name,value in model.state_dict().items()},weights)
                 np.savez(stats,x_mean=xstats.mean,x_variance=xstats.variance,y_mean=ystats.mean,y_variance=ystats.variance)
                 models.append({'stocks':group,'training_rows':len(y),'validation_rows':len(vy),'seed':cfg['seed'],
-                    'feature_columns':columns,'training_audit':audit,
+                    'feature_columns':columns,'execution_batch_size':batch_size,'training_audit':audit,
                     'checkpoint_hashes':{str(p.relative_to(window_root)):digest(p) for p in [weights,stats]}})
                 del x,y,vx,vy
                 (tmp/'train.bin').unlink(); (tmp/'valid.bin').unlink()
                 for code in group:
-                    parts,_=split_for_neural(feature(code),calendar,start,end,finish,8,int(cfg['validation_days']))
+                    parts,_=split_for_neural(feature(code),calendar,start,end,finish,bins,int(cfg['validation_days']))
                     test=parts['test']; values=test.select(columns).to_numpy(); predicted=[]
                     with torch.no_grad():
-                        for offset in range(0,len(values),int(cfg['batch_size'])):
-                            batch=np.asarray(xstats.transform(values[offset:offset+int(cfg['batch_size'])]),dtype=np.float32)
+                        for offset in range(0,len(values),batch_size):
+                            batch=np.asarray(xstats.transform(values[offset:offset+batch_size]),dtype=np.float32)
                             predicted.append(ystats.inverse(model(torch.from_numpy(batch).to(device)).view(-1).cpu().numpy().astype(np.float64)))
                     pred=np.concatenate(predicted)
                     if not np.isfinite(pred).all(): raise ValueError('nonfinite neural prediction')
@@ -165,8 +189,8 @@ def main():
         frame=pl.concat(predictions); atomic_parquet(frame,window_root/'predictions.parquet')
         atomic_json({'models':models},window_root/'models.json'); atomic_json(local_audits,window_root/'sample_audit.json')
         complete={'window':window,'train_start':str(calendar[start]),'validation_start':str(calendar[end-int(cfg['validation_days'])]),
-            'first_test_origin':str(calendar[end]),'train_rows_per_stock':(end-start-int(cfg['validation_days']))*8,
-            'validation_rows_per_stock':int(cfg['validation_days'])*8,'test_rows_per_stock':(finish-end)*8-int(finish==len(calendar)),
+            'first_test_origin':str(calendar[end]),'train_rows_per_stock':(end-start-int(cfg['validation_days']))*bins,
+            'validation_rows_per_stock':int(cfg['validation_days'])*bins,'test_rows_per_stock':(finish-end)*bins-int(finish==len(calendar)),
             'rows':frame.height,'seconds':time.perf_counter()-before,'peak_rss_bytes':resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
             'output_hashes':{name:digest(window_root/name) for name in ['predictions.parquet','models.json','sample_audit.json']}}
         atomic_json(complete,marker); all_predictions.append(frame); window_audits.append(complete); sample_audits.extend(local_audits)
@@ -177,8 +201,11 @@ def main():
     if result.unique(['ts_code','trade_date','session','time_block']).height!=result.height: raise ValueError('duplicate predictions')
     atomic_parquet(result,dest/'predictions.parquet'); atomic_json(window_audits,dest/'window_audit.json')
     atomic_json({'zero_rv_policy':policy,'splits':sample_audits},dest/'sample_audit.json')
-    atomic_json({'model':'mlp','scheme':args.scheme,'horizon':30,'bounded':bounded,'fixed_members':len(codes),
-        'windows':len(windows),'rows':result.height,'refit':False,'zero_rv_policy':policy,'author_deviation':True,'device':str(device),'cpu_fallback':False,
+    atomic_json({'model':'mlp','scheme':args.scheme,'horizon':horizon,'bounded':bounded,'fixed_members':len(codes),
+        'windows':len(window_specs),'window_indices':[wi for wi,_ in window_specs],
+        'execution_batch_size':batch_size,'author_batch_size':int(cfg['batch_size']),
+        'normalized_f32_cache':args.normalized_f32_cache,
+        'rows':result.height,'refit':False,'zero_rv_policy':policy,'author_deviation':True,'device':str(device),'cpu_fallback':False,
         'attempt_seconds':time.perf_counter()-started,'total_window_seconds':sum(w['seconds'] for w in window_audits),
         'peak_rss_bytes':max(w['peak_rss_bytes'] for w in window_audits),'identity':identity},dest/'manifest.json')
     atomic_json({'status':'complete','identity':identity},dest/'run.json')

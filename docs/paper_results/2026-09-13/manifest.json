@@ -1,0 +1,15 @@
+{
+  "snapshot_time": "2026-09-13T12:10:51.240467+08:00",
+  "inputs": {
+    "horizon=30/summary.json": "10db4148cb1d9bebeb37d1c1cc94532e29f7874137358ddd4fe37a83b39db925",
+    "horizon=30/manifest.json": "fd71b16dd4768ee779692ab62d879c06a37dff1f3d6018fdd9dae4f8d640a8be",
+    "horizon=30/mcs.json": "3075471f0ffa8c7a154be8e22c927ce24fc6926174f56ea99a3cda3ba8ae2222",
+    "horizon=30/dm.json": "125f5f7726088cf33e07baa78121d76d0541bd0f0ee123ea72f35852425610d2",
+    "commonality/commonality_regressions.csv": "ed7842b79cd1401853a68fe366a4f0b044850dc20c8c18f87013872fe9431a63",
+    "commonality/diurnal_log_rv.csv": "c0c5a5c00716847992b1b27d66f17b326f1a267fb0215fe041f6765d747bcf8c",
+    "commonality/ols_commonality_improvement.csv": "b40bbfeb1c92a916b300e6693cea0e1810b9924f884570f2666dcb98e42bea15",
+    "commonality/pairwise_correlations.csv": "b4569ce6a44b7a0fb36cdaa1c6072cfe0e0b0b69333daa62a706a8f8ff8e1ffd"
+  },
+  "scope": "30-minute verified comparison; 10/30/60 descriptive commonality",
+  "table2_std": "std across monthly stock-equal means, ddof=1"
+}

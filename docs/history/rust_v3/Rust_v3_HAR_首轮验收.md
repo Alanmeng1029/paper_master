@@ -1,5 +1,7 @@
 # Rust v3 HAR 首轮正式验收
 
+> 文档分类（2026-09-13）：**历史过程/已替代方案**，不作为当前正式实验入口或论文主结果。见[文档分类](../../INDEX.md)与[当前计划](../../planning/PRODUCTION_PLAN.md)。
+
 配置：Liquid100、30 分钟、作者 HARD 特征、初始 1,000 交易日、固定起点扩展窗、
 250 日更新。Rust 负责 observation 与特征；Python 仅以 `LinearRegression` 拟合。
 

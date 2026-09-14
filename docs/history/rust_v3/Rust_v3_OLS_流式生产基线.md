@@ -1,9 +1,11 @@
 # Rust v3 OLS 流式生产基线
 
+> 文档分类（2026-09-13）：**历史过程/已替代方案**，不作为当前正式实验入口或论文主结果。见[文档分类](../../INDEX.md)与[当前计划](../../planning/PRODUCTION_PLAN.md)。
+
 > **已被固定池基线取代（2026-09-12）。** 本文记录的动态 Liquid100 受限运行用于
 > 验证 Rust 流式实现和资源量级，但其“全样本曾入池”训练资格会泄露未来成员信息。
 > 不得据此启动正式全量、外推正式耗时或报告论文结果。当前权威规范见
-> [`docs/author_v3_fixed_universe/`](docs/author_v3_fixed_universe/)。
+> [`../../author_v3_fixed_universe/`](../../author_v3_fixed_universe/)。
 
 测量时间：2026-09-12。该基线在启动任何全量 OLS 批次前完成；使用 release
 二进制 `rust/target/release/intraday-vol-features-v3-rust`、正式

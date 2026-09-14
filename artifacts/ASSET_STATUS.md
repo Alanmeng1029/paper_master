@@ -1,32 +1,24 @@
 # 数据资产状态
 
-更新：2026-09-12。
+更新：2026-09-13。当前正式研究主线是 `research_v3_author/` 的固定81股票基线。
+`research_v2/` 仅保存可复用的参考资产与历史工程记录，不得作为新模型的正式输入。
 
-## 正式研究输入（`research_v2`）
+| 路径 | 内容 | 状态与处理 |
+|---|---|---|
+| `research_v3_author/intervals/` | 2,101日的10／30／60分钟基础区间统计 | 保留，正式基础资产 |
+| `research_v3_author/intervals_by_stock/` | 当前固定81生产所需的按股分区 | 保留，正式生产输入 |
+| `research_v3_author/reference/fixed_universe/` | 固定81名单、100候选、剔除原因与清单 | 保留，固定池定义 |
+| `research_v3_author/observations_fixed81_zero_flags/` | 10分钟70MiB、30分钟25MiB、60分钟13MiB；含完整时钟、零标记与包含自身市场序列 | 保留，当前模型和共同性输入 |
+| `research_v3_author/experiments_fixed81_zero_filtered/` | 30分钟和60分钟OLS/HAR/LASSO正式非零样本预测；10分钟生产中 | 保留，可引用阶段结果 |
+| `research_v3_author/experiments_fixed81_zero_filtered_mps/` | 30分钟和60分钟MLP两方案的权重、预测与验收；10分钟生产中 | 保留，可引用阶段结果 |
+| `research_v3_author/reports_current/horizon=30/`、`horizon=60/` | 各10项共同样本、DM、MCS及报告 | 保留，当前阶段比较 |
+| `research_v3_author/reports_current/commonality/` | 三频率共同性与描述图的SVG、PNG、CSV及manifest | 保留，可引用图表资产 |
 
-| 路径 | 内容 | 状态 | 是否作为当前实验输入 |
-|---|---|---|---|
-| `research_v2/reference/` | 交易日历、证券主表、300/500 成员区间、月度高流动性100名单 | 已生成；成员历史仍是待外部复核的工程版本 | 是 |
-| `research_v2/intervals/` | 2018-01-02至2026-08-28、证券级固定时段RV及质量标记；4,202个Parquet、1.78 GiB | 已生成 | 是，作为特征的唯一基础数据 |
-| `research_v2/features_rust/` | 四股票池 × 10/30/60分钟的Rust特征面板；12个Parquet、18.08 GiB | 已生成并通过Python独立对照 | **是，所有新实验默认从此读取** |
-| `research_v2/experiments/` | 正式逐样本预测、损失和运行配置 | 正在扩展矩阵 | 是，仅已完成实验可引用 |
-| `research_v2/reports/` | 汇总表、共同性/E2/E3和主HAR统计检验 | 已有部分结果 | 是，仅标明覆盖范围的表可引用 |
+## 隔离的历史资产
 
-原始分钟行情保留在 Quant_Alpha，始终只读，不在本目录复制。`intervals` 是从该原始行情提取的、可复用的研究级基础资产，并不等同于原始行情副本。
+`experiments_fixed81/`、`experiments_fixed81_reviewed/`、`observations_fixed81/`与动态
+`experiments/`均不属于当前正式比较。它们在生成可校验归档包前不删除；归档后从活动目录移除，
+但保留路径、哈希、大小、恢复命令和适用协议的台账。
 
-## 仅作独立数值核验（不得作为正式模型输入）
-
-| 路径 | 原因 |
-|---|---|
-2026-09-12 已按用户要求删除所有顶层 V1、旧 Rust、早期实验目录和全量 Python 对照特征；`artifacts/` 现在只保留 `research_v2/` 的正式资产。Python/Polars 仅保留为可按需重跑的小样本独立核验实现。
-
-## 当前覆盖
-
-Rust特征面板均已完成：
-
-- CSI300：10/30/60分钟，13,636,502 / 3,719,046 / 1,239,682行；
-- CSI500：22,387,332 / 6,105,636 / 2,035,212行；
-- 并集：35,329,866 / 9,635,418 / 3,211,806行；
-- 高流动性100：4,484,920 / 1,223,160 / 407,720行。
-
-因此，当前缺口不是基础特征或原始RV数据，而是尚未全部跑完的模型矩阵、日频/Intraday2Daily资产，以及历史指数成分的权威复核。
+不要按名称中的 `v2` 直接删除代码或资产：V3区间层仍复用部分经过核验的低层函数。删除旧入口前，
+须先抽出共享实现并完成数值一致性测试。

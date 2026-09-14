@@ -29,7 +29,8 @@ Rust observation 写入 `rv_zero_before_clip`；Rust features 构造原始 X/y �
 自动推导。此前助手将该变更直接列为建议过于宽泛，未经确认不改变市场序列。
 
 截至当前，旧保留零值协议的OLS/HAR三方案均已完成，各700407条预测；这些结果是
-旧口径的诊断记录，不表示新剔零协议已实现或通过验收。LASSO全量尚未启动。
+旧口径的诊断记录，不表示当前剔零协议以前已验收。当前协议下OLS/HAR、LASSO及MLP Universal
+的30分钟全量结果已分别完成验收；MLP Augmented和其他频率尚未启动。
 
 `rust/src/sample_policy.rs` 已接入正式特征入口，CLI 仅开放 retain 与 origin-and-target，
 未选中的历史窗口整体剔除仍只作边界对照测试。不能用截尾后 log RV 反推原始零值。

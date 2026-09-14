@@ -1,6 +1,13 @@
 # A 股日内波动率共同性研究
 
-本目录是论文的独立衍生数据与实验项目。它只读取 Quant_Alpha 的分钟 Parquet，绝不修改其数据湖。
+本目录是论文的独立衍生数据与实验项目，只读取 Quant_Alpha 的分钟 Parquet，绝不修改其数据湖。
+
+文档总入口：[docs/INDEX.md](docs/INDEX.md) · [当前论文结果包](docs/paper_results/current/README.md) · [当前生产计划](docs/planning/PRODUCTION_PLAN.md)。
+
+当前正式主线是“作者代码对齐的固定81股票基线”。先读[当前论文状态](docs/paper_results/current/STATUS.md)和
+[固定池复现规范](docs/author_v3_fixed_universe/README.md)。当前可引用的30分钟阶段结果在
+`artifacts/research_v3_author/reports_current/horizon=30/`；共同性图表和CSV在
+`artifacts/research_v3_author/reports_current/commonality/`。根目录旧V1命令仅保留工程历史，不能作为正式入口。
 
 使用现有 `ml311` 环境：
 
@@ -10,7 +17,7 @@ PYTHONPATH=src /Users/alanmxy/anaconda3/envs/ml311/bin/python -m intraday_volati
 PYTHONPATH=src /Users/alanmxy/anaconda3/envs/ml311/bin/python -m intraday_volatility rv --start 2026-08-28 --end 2026-08-28
 ```
 
-产物写入 `artifacts/`；先阅读 [技术栈与数据落地方案.md](技术栈与数据落地方案.md)。
+产物写入 `artifacts/`；历史技术方案见 [docs/history/legacy/技术栈与数据落地方案.md](docs/history/legacy/技术栈与数据落地方案.md)。
 
 Rust 对照实现位于 `rust/`，只用于检验 Python/Polars 的RV生产性能和数值一致性：
 

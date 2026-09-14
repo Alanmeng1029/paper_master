@@ -1,0 +1,91 @@
+from datetime import date, timedelta
+
+import polars as pl
+import pytest
+
+from intraday_volatility.fixed81_nextday import (
+    build_nextday_rows,
+    nextday_fitting_windows,
+    predictor_columns,
+)
+
+
+def _daily_fixture(days: int = 23):
+    dates = [date(2024, 1, 1) + timedelta(days=index) for index in range(days)]
+    daily = pl.DataFrame(
+        {
+            "trade_date": dates,
+            "ts_code": ["000001.SZ"] * days,
+            "daily_log_rv": [float(index) for index in range(days)],
+            "rv_zero_before_clip": [False] * days,
+        }
+    )
+    market = pl.DataFrame(
+        {"trade_date": dates, "market_daily_log_rv": [100.0 + index for index in range(days)]}
+    )
+    return dates, daily, market
+
+
+def _intraday_fixture(dates, bins: int, value: str):
+    return pl.DataFrame(
+        {
+            "trade_date": [day for day in dates for _ in range(bins)],
+            "slot": [slot for _ in dates for slot in range(bins)],
+            value: [float(day_index * 10 + slot) for day_index in range(len(dates)) for slot in range(bins)],
+        }
+    )
+
+
+def test_daily2daily_rows_use_current_day_and_next_complete_day_target():
+    dates, daily, market = _daily_fixture()
+    rows = build_nextday_rows(daily, market)
+    assert rows.height == 3
+    first = rows.row(0, named=True)
+    assert first["trade_date"] == dates[19]
+    assert first["target_trade_date"] == dates[20]
+    assert first["own_d2d_00"] == 0.0
+    assert first["own_d2d_19"] == 19.0
+    assert first["target_daily_log_rv"] == 20.0
+    assert predictor_columns(rows, "single") == [f"own_d2d_{index:02d}" for index in range(20)]
+    assert len(predictor_columns(rows, "augmented")) == 40
+
+
+def test_intraday2daily_replaces_only_current_daily_value_and_keeps_intraday_zero():
+    dates, daily, market = _daily_fixture()
+    own_intra = _intraday_fixture(dates, 8, "log_rv")
+    own_intra = own_intra.with_columns(
+        pl.when((pl.col("trade_date") == dates[19]) & (pl.col("slot") == 0))
+        .then(0.0)
+        .otherwise(pl.col("log_rv"))
+        .alias("log_rv")
+    )
+    market_intra = _intraday_fixture(dates, 8, "market_log_rv")
+    rows = build_nextday_rows(
+        daily, market, intraday=own_intra, market_intraday=market_intra, horizon=30
+    )
+    first = rows.row(0, named=True)
+    assert [first[f"own_i2d_{index:02d}"] for index in range(19)] == [float(index) for index in range(19)]
+    assert [first[f"own_i2d_{index:02d}"] for index in range(19, 27)] == [0.0] + [190.0 + index for index in range(1, 8)]
+    # Intraday values are not part of zero eligibility.
+    assert first["sample_eligible"] is True
+
+
+def test_intraday2daily_rejects_missing_slot_before_training():
+    dates, daily, market = _daily_fixture()
+    own_intra = _intraday_fixture(dates, 8, "log_rv").slice(0, 8 * len(dates) - 1)
+    market_intra = _intraday_fixture(dates, 8, "market_log_rv")
+    with pytest.raises(ValueError, match="stock intraday grid"):
+        build_nextday_rows(daily, market, intraday=own_intra, market_intraday=market_intra, horizon=30)
+
+
+def test_nextday_windows_embargo_origin_whose_label_is_first_test_day():
+    window = next(nextday_fitting_windows(1300, initial=1000, step=250, warmup=20))
+    assert window == {
+        "train_start": 20,
+        "train_end": 1019,
+        "validation_start": 1019,
+        "validation_end": 1019,
+        "embargo_origin": 1019,
+        "test_start": 1020,
+        "test_end": 1270,
+    }

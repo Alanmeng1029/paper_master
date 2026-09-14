@@ -16,6 +16,7 @@ from .features_v2 import build_features_v2, POOLS
 from .experiments_v2 import run_experiment, summarize_experiments
 from .author_protocol import load_author_config
 from .data_v3 import build_v3_reference, build_v3_intervals, build_v3_liquid100, build_v3_fixed_universe, build_v3_fixed_observations, build_v3_stock_shards
+from .fixed81_daily import build_fixed81_daily_observations
 
 
 def parse_day(value: str) -> date:
@@ -68,6 +69,8 @@ def main() -> None:
     fixed_observations = commands.add_parser("author-v3-fixed-observations", help="Produce and validate Rust fixed81 canonical observations")
     fixed_observations.add_argument("--horizon", type=int, choices=[10, 30, 60], required=True)
     fixed_observations.add_argument("--model", choices=["har", "ols", "lasso", "mlp", "xgboost"], default="ols")
+    fixed_daily = commands.add_parser("author-v3-fixed-daily-observations", help="Build canonical fixed81 daily RV labels and market series")
+    fixed_daily.add_argument("--output-root", type=Path, help="Immutable destination; default is observations_fixed81_daily")
     commands.add_parser("author-v3-shard", help="Repartition v3 intervals by stock within the configured memory budget")
     args = parser.parse_args()
     if args.command.startswith("author-v3-"):
@@ -77,6 +80,7 @@ def main() -> None:
         elif args.command == "author-v3-liquid100": result = build_v3_liquid100(author)
         elif args.command == "author-v3-fixed-universe": result = build_v3_fixed_universe(author)
         elif args.command == "author-v3-fixed-observations": result = build_v3_fixed_observations(author, args.horizon, args.model)
+        elif args.command == "author-v3-fixed-daily-observations": result = build_fixed81_daily_observations(args.config, args.output_root)
         elif args.command == "author-v3-shard": result = build_v3_stock_shards(author)
         else: raise AssertionError(f"unhandled author-v3 command: {args.command}")
         print(json.dumps(result, ensure_ascii=False, default=str))

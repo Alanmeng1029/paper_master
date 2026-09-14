@@ -3,12 +3,12 @@
 来源：本地论文§5.3及附录C（式30、31）；作者公开四个脚本没有完整DM/MCS实现。
 以下未由公开代码规定的时间聚合、带宽与bootstrap参数是明确的A股评估适配。
 
-- 只纳入有完整manifest及独立validation记录的固定81、30分钟非零样本实验。
+- 只纳入有完整manifest及独立validation记录的固定81、同频率、非零样本实验。
 - 按股票/日期/时段/桶严格同键比较，目标日期与原生标签逐值一致；不静默取交集。
 - QLIKE用 `expm1(y-yhat)-(y-yhat)`；log MSE为平方差。非有限损失直接失败。
 - 主表先逐股票对全测试期求均值，再对81只股票等权平均。
-- DM按每个30分钟原点求截面平均损失差，使用Bartlett/Newey-West长期方差。
-  主带宽40个bin（5日），另报8/80敏感性。双侧正态渐近p值未经多重检验修正。
+- DM按每个频率原点求截面平均损失差，使用Bartlett/Newey-West长期方差。
+  主带宽为5个交易日对应的bin数，另报1日/10日敏感性。双侧正态渐近p值未经多重检验修正。
 - MCS先股票内日均，再每日可用股票等权；range统计量，循环5日块、5000抽样、
   seed42、显著性水平5%。完全相同的损失列按等价组处理后还原，不添加噪声。
 - 剔零使每日/每时点可用股票数略有变化；DM/MCS时间聚合权重不完全等同于主表。
@@ -18,10 +18,10 @@
 测试已核对statsmodels的HAC结果、尺度不变性、精确标签冲突、重复/缺失键拒绝、
 极小QLIKE稳定性、非有限损失拒绝和MCS可复现性。
 
-入口 `scripts/compare_fixed81_results.py`，输出目录 `reports_current/horizon=30`。
+入口 `scripts/compare_fixed81_results.py --horizon <10|30|60>`，输出目录 `reports_current/horizon=<频率>`。
 保留Markdown、JSON及每日损失Parquet；manifest记录每项输入和评估实现SHA256。
 重新运行会替换当前汇总，不改写模型或预测。
 
-当前8项线性候选的MCS保留OLS Augmented和LASSO Single。后者QLIKE很差但有少数
-极端损失，使抽样不确定性很大；“未被MCS剔除”不等于预测质量好。此前仅7项候选时
-集合只有OLS Augmented，候选变化后结果变化本身不构成矛盾。神经网络加入后须重算。
+截至2026-09-13，30分钟十项候选的MCS保留LASSO Single、MLP Universal与MLP Augmented。LASSO Single
+的QLIKE受少数极端损失影响很大；“未被MCS剔除”不等于预测质量好。候选集合变化后必须重算，
+不能将阶段MCS解释为最终赢家。

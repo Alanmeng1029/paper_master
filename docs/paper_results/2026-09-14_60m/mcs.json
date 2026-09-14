@@ -1,0 +1,25 @@
+{
+  "included": [
+    "lasso_single",
+    "mlp_augmented",
+    "mlp_universal"
+  ],
+  "size": 0.05,
+  "pvalues": {
+    "ols_universal": 0.0,
+    "har_universal": 0.0,
+    "ols_single": 0.0,
+    "ols_augmented": 0.0,
+    "lasso_universal": 0.0,
+    "har_augmented": 0.0,
+    "har_single": 0.0012,
+    "mlp_augmented": 0.217,
+    "lasso_single": 0.217,
+    "mlp_universal": 1.0
+  },
+  "method": "R",
+  "bootstrap": "circular",
+  "block_size": 5,
+  "reps": 5000,
+  "seed": 42
+}

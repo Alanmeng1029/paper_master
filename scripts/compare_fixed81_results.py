@@ -1,4 +1,4 @@
-"""Version-bound common-sample report for completed fixed81 30-minute runs.
+"""Version-bound common-sample report for completed fixed81 intraday runs.
 
 Partial candidate sets are explicitly labeled; this never certifies the whole paper.
 """
@@ -19,13 +19,15 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument('--root',type=Path,default=Path('artifacts/research_v3_author'))
     p.add_argument('--output',type=Path)
+    p.add_argument('--horizon',type=int,choices=[10,30,60],default=30)
     args=p.parse_args()
-    output=args.output or args.root/'reports_current/horizon=30'
+    horizon=args.horizon; bins=240//horizon
+    output=args.output or args.root/f'reports_current/horizon={horizon}'
     frames={}; summary=[]; inputs={}; targets=None
     keys=['trade_date','ts_code','session','time_block']
     folders=['experiments_fixed81_zero_filtered','experiments_fixed81_zero_filtered_mps']
     for folder in folders:
-        for run in sorted((args.root/folder/'horizon=30').glob('model=*/scheme=*')):
+        for run in sorted((args.root/folder/f'horizon={horizon}').glob('model=*/scheme=*')):
             if not (run/'validation.json').is_file() or not (run/'manifest.json').is_file(): continue
             manifest=json.loads((run/'manifest.json').read_text()); validation=json.loads((run/'validation.json').read_text())
             if manifest['bounded'] or manifest['fixed_members']!=81 or manifest.get('zero_rv_policy')!='origin-and-target':
@@ -54,14 +56,14 @@ def main():
     dm=[]
     for left,right in combinations(names,2):
         difference=intraday[f'{left}__qlike'].to_numpy()-intraday[f'{right}__qlike'].to_numpy()
-        for bandwidth in [8,40,80]:
+        for bandwidth in [bins,5*bins,10*bins]:
             result=dm_test(difference,bandwidth)
             result['timepoints']=result.pop('days')
-            dm.append({'left':left,'right':right,'negative_favors':'left','primary':bandwidth==40,**result})
+            dm.append({'left':left,'right':right,'negative_favors':'left','primary':bandwidth==5*bins,**result})
     mcs=model_confidence_set(day.select(qlike_columns).to_numpy(),names,size=.05,reps=5000,block_size=5,seed=42)
     metadata={'candidate_set':names,'partial_paper_matrix':True,'alignment':alignment,
         'summary_weighting':'mean over time within stock, then equal stock weights',
-        'dm':'Appendix C cross-sectional loss mean per 30-minute origin; Bartlett HAC40 bins primary, 8/80 sensitivity; unadjusted pairwise pvalues',
+        'dm':f'Appendix C cross-sectional loss mean per {horizon}-minute origin; Bartlett HAC {5*bins} bins (5 trading days) primary, {bins}/{10*bins} sensitivity; unadjusted pairwise pvalues',
         'mcs':'daily loss: within-stock/day mean then equal available-stock mean; range statistic, circular blocks of 5 days, 5000 draws, seed42, size0.05',
         'unspecified_paper_choices':'HAC bandwidth, temporal aggregation details and bootstrap settings explicitly chosen for A-share evaluation; no author public test script',
         'limitations':['full-sample clipping','full-history fixed universe selection','conditional on nonzero origin and target RV','incomplete paper model set'],
@@ -70,7 +72,7 @@ def main():
     atomic_json(sorted(summary,key=lambda r:r['qlike']),output/'summary.json')
     atomic_json(dm,output/'dm.json'); atomic_json(mcs,output/'mcs.json'); atomic_json(metadata,output/'manifest.json')
     atomic_parquet(day,output/'common_daily_losses.parquet')
-    text=['# 固定81、30分钟：当前已验收候选比较','',
+    text=[f'# 固定81、{horizon}分钟：当前已验收候选比较','',
         '这是当前已完成候选的阶段报告，不是全套论文实验的最终结论。','',
         f'共同样本：{aligned.height}条；81只股票；各模型原始键、目标日期和原生标签完全一致。','',
         '| 候选 | 股票等权QLIKE | 股票等权log MSE |','|---|---:|---:|']
@@ -78,7 +80,7 @@ def main():
     text.extend(['','## 条件性统计检验','',
         '当前候选集合的5% MCS保留：'+', '.join(mcs['included'])+'。',
         '该集合会随待完成模型加入而变化，不能当作最终赢家声明。',
-        'DM使用每个30分钟时点的截面平均损失差；主HAC带宽40个bin（5日），8/80作敏感性。',
+        f'DM使用每个{horizon}分钟时点的截面平均损失差；主HAC带宽{5*bins}个bin（5日），{bins}/{10*bins}作敏感性。',
         'DM文件中的双侧p值未经多重比较修正，负统计量有利于left。',
         'MCS采用日内先平均、再股票等权的每日损失；循环5日块、5000次、seed42。',
         '这些未由公开作者代码锁定的推断细节是明确的A股评估适配。','',
