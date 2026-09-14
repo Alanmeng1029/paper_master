@@ -66,22 +66,44 @@ def aggregate_daily_intervals(frame: pl.DataFrame, code: str) -> pl.DataFrame:
     return daily.drop("sum_r4")
 
 
+def align_daily_calendar(daily: pl.DataFrame, calendar: pl.DataFrame, code: str) -> pl.DataFrame:
+    """Insert absent stock-days before the frozen author-style forward fill."""
+    if calendar.columns != ["trade_date"] or calendar["trade_date"].n_unique() != calendar.height:
+        raise ValueError("daily calendar must contain unique trade_date rows")
+    extra = daily.select("trade_date").join(calendar, on="trade_date", how="anti")
+    if not extra.is_empty():
+        raise ValueError(f"daily observations contain dates outside the calendar for {code}")
+    return (calendar.join(daily.drop("ts_code"), on="trade_date", how="left", validate="1:1")
+            .with_columns(pl.lit(code).alias("ts_code"),
+                          pl.col("structural_complete").fill_null(False),
+                          pl.col("n_adjacent_returns").fill_null(0))
+            .select("trade_date", "ts_code", "daily_rv", "rv_positive", "rv_negative", "rq",
+                    "n_adjacent_returns", "structural_complete"))
+
+
 def transform_daily_observations(
     daily: pl.DataFrame, epsilon: float, quantiles: list[float]
 ) -> tuple[pl.DataFrame, list[float] | None]:
     """Apply the frozen daily label policy: ffill, full-sample clip, then log."""
-    if daily.is_empty() or not daily["structural_complete"].all():
-        raise ValueError("daily observations must be nonempty and structurally complete")
+    if daily.is_empty() or not daily["structural_complete"].any():
+        raise ValueError("daily observations must contain at least one structurally complete day")
     raw = daily["daily_rv"].to_numpy()
     filled, _ = author_transform(raw, clip=False, quantiles=quantiles)
     zero = filled == 0.0
     clipped, bounds = author_transform(raw, clip=True, quantiles=quantiles)
     if not np.isfinite(clipped).all() or (clipped < 0).any():
         raise ValueError("daily RV label transform produced invalid values")
+    filled_components = {}
+    for column in ("rv_positive", "rv_negative", "rq"):
+        values, _ = author_transform(daily[column].to_numpy(), clip=False)
+        if not np.isfinite(values).all():
+            raise ValueError(f"daily {column} cannot be forward-filled on the complete calendar")
+        filled_components[column] = pl.Series(column, values)
     transformed = daily.with_columns(
         pl.Series("daily_rv", clipped),
         pl.Series("daily_log_rv", np.log(clipped + epsilon)),
         pl.Series("rv_zero_before_clip", zero),
+        *filled_components.values(),
     )
     return transformed.select(DAILY_COLUMNS), bounds
 
@@ -121,15 +143,14 @@ def build_fixed81_daily_observations(config_path: Path, output_root: Path | None
         .sort("trade_date")
     )
     frames: list[pl.DataFrame] = []
-    inputs = [config_path, members_path, calendar_path]
+    inputs = [config_path, members_path, calendar_path, Path(__file__)]
     for code in members:
         files = sorted((root / "intervals_by_stock" / f"ts_code={code}").glob("*.parquet"))
         if not files:
             raise FileNotFoundError(f"missing interval shards for {code}")
         raw = pl.read_parquet(files)
         daily = aggregate_daily_intervals(raw, code)
-        if not daily.select("trade_date").equals(calendar):
-            raise ValueError(f"daily calendar differs for {code}")
+        daily = align_daily_calendar(daily, calendar, code)
         transformed, bounds = transform_daily_observations(
             daily, float(config["epsilon"]), config["quantiles"]
         )

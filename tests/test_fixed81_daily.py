@@ -3,6 +3,7 @@ import pytest
 
 from intraday_volatility.fixed81_daily import (
     aggregate_daily_intervals,
+    align_daily_calendar,
     transform_daily_observations,
 )
 
@@ -61,3 +62,20 @@ def test_daily_transform_sets_zero_mask_before_full_sample_clip():
     assert bounds == [2.0, 2.0]
     assert transformed["rv_zero_before_clip"].to_list() == [True, False]
     assert transformed["daily_rv"].to_list() == [2.0, 2.0]
+
+
+def test_calendar_alignment_preserves_missing_day_and_transform_forward_fills():
+    daily = pl.DataFrame({
+        "trade_date": ["2024-01-02", "2024-01-04"], "ts_code": ["A", "A"],
+        "daily_rv": [1., 3.], "rv_positive": [.6, 1.8], "rv_negative": [.4, 1.2],
+        "rq": [2., 4.], "n_adjacent_returns": [239, 239], "structural_complete": [True, True],
+    }).with_columns(pl.col("trade_date").str.to_date())
+    calendar = pl.DataFrame({"trade_date": ["2024-01-02", "2024-01-03", "2024-01-04"]}).with_columns(
+        pl.col("trade_date").str.to_date())
+    aligned = align_daily_calendar(daily, calendar, "A")
+    assert aligned["structural_complete"].to_list() == [True, False, True]
+    assert aligned["n_adjacent_returns"].to_list() == [239, 0, 239]
+    transformed, _ = transform_daily_observations(aligned, 1e-8, [0., 1.])
+    assert transformed["daily_rv"].to_list() == [1., 1., 3.]
+    assert transformed["rv_positive"].to_list() == [.6, .6, 1.8]
+    assert transformed["rq"].to_list() == [2., 2., 4.]
