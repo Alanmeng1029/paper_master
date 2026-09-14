@@ -20,5 +20,6 @@
 - [figures/](figures/)：当前图表、共同性说明和 PNG/SVG。
 - [sources/](sources/)：可复算 CSV 和输入指纹 manifest；它与 `figures/` 指向同一不可改写的生产图表资产。
 - [RESULTS_10MIN.md](RESULTS_10MIN.md)、[RESULTS_30MIN.md](RESULTS_30MIN.md)、[RESULTS_60MIN.md](RESULTS_60MIN.md)：频率级损失、DM 和 MCS 报告。
+- [RESULTS_NEXTDAY.md](RESULTS_NEXTDAY.md)：Daily2Daily 与 30分钟 Intraday2Daily 的同标签比较。
 
 正文共同性按原文 Eq. (5)-(6)：个股 RV 水平对包含自身的同期固定池算术平均市场 RV 回归的 adjusted R²。旧 log-RV 产物仅保留作为探索历史。

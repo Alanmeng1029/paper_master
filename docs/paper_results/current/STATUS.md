@@ -15,6 +15,7 @@
 | Fig. 5 时段共同性 | 已按 Eq. (5)-(6) 的 RV 水平、算术平均市场RV、逐股×时段回归重算 | `reports_current/slot_commonality_corrected/` |
 | Fig. 8 共同性与OLS改善 | 已按全样本股票共同性、股票内OOS观测等权、组内股票等权重算 | `reports_current/figure8_corrected/` |
 | 日频与日内共同性 | Eq. (5)-(6) RV水平口径；四频率同104月；六月时间块bootstrap | `reports_current/commonality_daily_intraday/` |
+| 首轮次日预测 | Daily2Daily与30分钟Intraday2Daily的OLS/HAR/MLP共16项，同87,388键 | `reports_current/nextday_core_30m/` |
 
 当前30分钟阶段结果中，MLP Universal的股票等权QLIKE为0.210893，OLS Augmented为0.299948。
 30分钟MLP Augmented也已验收（QLIKE 0.211596）。60分钟10项均已通过验收并完成共同样本报告：348,252条、81股票，MLP Universal最佳QLIKE为0.180090。见[60分钟结果](RESULTS_60MIN.md)。
@@ -25,7 +26,7 @@ Fig. 5 证据不支持“收盘共同性最高”：10分钟收盘时段排 24/2
 
 在同一组 104 个月上，日频共同性均值/月度标准差为 0.2428/0.1502，10、30、60分钟分别为 0.4475/0.0678、0.5188/0.0683、0.5290/0.0701。三个“日内减日频”均值差的六月时间块 bootstrap 95% 区间均不含 0，因此支持原文“日内共同性更强、更稳定”。
 
-Daily2Daily 与 30 分钟 Intraday2Daily 已建立完全一致的 87,388 个次日全天 RV 预测键，OLS/HAR 三方案共12项均已通过特征重建、系数独立重估和预测恢复验收。Daily2Daily OLS 的 Single/Universal/Augmented QLIKE 为 0.1287/0.1952/0.1929，HAR 为 0.1284/0.1942/0.1940；30分钟 Intraday2Daily OLS 为 179.26/392.68/153.96，HAR 为 183.04/322.98/119.10。后者的巨大尾部与日内零 RV 及线性外推有关，当前 OLS/HAR 证据不支持日内输入改善次日预测；LASSO、MLP 和 LSTM 完成前不扩展为整体结论。
+Daily2Daily 与 30 分钟 Intraday2Daily 已建立完全一致的 87,388 个次日全天 RV 预测键。OLS/HAR 三方案和 MLP Universal/Augmented 共16项均已独立验收。Daily2Daily MLP Universal/Augmented QLIKE 为 0.11404/0.11720，30分钟 Intraday2Daily 为 0.11366/0.11485；日内方案方向上略优，但 DM p 值为 0.8588/0.6014，时间块 bootstrap 区间跨 0，尚不支持显著改善。30分钟 OLS/HAR 的巨大尾部与日内零 RV 及线性外推有关。见[次日预测结果](RESULTS_NEXTDAY.md)。
 
 论文表图见[冻结结果稿](README.md)，文档定位见[分类入口](../../INDEX.md)。
 
@@ -37,7 +38,7 @@ Daily2Daily 与 30 分钟 Intraday2Daily 已建立完全一致的 87,388 个次�
 2. 60分钟十项候选、独立验收与比较报告均已完成；
 3. 10分钟十项候选与共同报告已完成，阶段 A 闭环；
 4. 每个频率完成后生成共同样本报告；
-5. 最后补论文独有模型、日频及Intraday2Daily。
+5. 次日任务继续补 LASSO、LSTM、XGBoost、SHAR/HARQ，并扩展10/60分钟输入。
 
 ## 当前限制
 
