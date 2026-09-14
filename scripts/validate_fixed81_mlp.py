@@ -48,6 +48,8 @@ def main():
     if not manifest['bounded'] and (manifest['fixed_members']!=81 or manifest['windows']!=5): raise ValueError('incomplete full run')
     for name,expected in manifest['identity']['hashes'].items():
         if hashlib.sha256(Path(name).read_bytes()).hexdigest()!=expected: raise ValueError('input version changed')
+    assembled={row['window']:row for row in manifest.get('assembled_from_windows',[])}
+    if assembled and sorted(assembled)!=list(range(5)): raise ValueError('incomplete assembled-window provenance')
     torch.set_num_threads(int(cfg['runtime']['threads']))
     device=require_mps()
     assert manifest['device']=='mps' and manifest['cpu_fallback'] is False
@@ -76,6 +78,8 @@ def main():
         assert audit['validation_rows_per_stock']==250*bins
         assert audit['test_rows_per_stock']==(finish-end)*bins-int(finish==len(calendar))
         window_root=args.run/f'window={wi}'; verify_window(window_root,audit['output_hashes'])
+        if assembled and assembled[wi]['output_hashes']!=audit['output_hashes']:
+            raise ValueError('assembled source hashes differ from copied window')
         stored=pl.read_parquet(window_root/'predictions.parquet')
         assert stored.sort(key_columns).equals(predictions.filter(pl.col('window')==wi).sort(key_columns))
         models=json.loads((window_root/'models.json').read_text())['models']

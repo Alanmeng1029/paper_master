@@ -25,7 +25,9 @@ def main():
     output=args.output or args.root/f'reports_current/horizon={horizon}'
     frames={}; summary=[]; inputs={}; targets=None
     keys=['trade_date','ts_code','session','time_block']
-    folders=['experiments_fixed81_zero_filtered','experiments_fixed81_zero_filtered_mps']
+    folders=['experiments_fixed81_zero_filtered','experiments_fixed81_zero_filtered_mps',
+             'experiments_fixed81_zero_filtered_mps_assembled',
+             'experiments_fixed81_zero_filtered_mps_optimized']
     for folder in folders:
         for run in sorted((args.root/folder/f'horizon={horizon}').glob('model=*/scheme=*')):
             if not (run/'validation.json').is_file() or not (run/'manifest.json').is_file(): continue
