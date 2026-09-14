@@ -5,6 +5,7 @@ import pytest
 
 from intraday_volatility.fixed81_nextday import (
     build_nextday_rows,
+    har_feature_frame,
     nextday_fitting_windows,
     predictor_columns,
 )
@@ -90,3 +91,27 @@ def test_nextday_windows_embargo_origin_whose_label_is_first_test_day():
         "test_end": 1270,
     }
     assert window["train_end"] - window["train_start"] == 1000
+
+
+def test_har_features_follow_daily_and_intraday_replacement_contracts():
+    _, daily, market = _daily_fixture()
+    daily_rows = build_nextday_rows(daily, market)
+    daily_har, daily_columns = har_feature_frame(daily_rows, "augmented")
+    first = daily_har.row(0, named=True)
+    assert daily_columns == ["har_own_current", "har_own_mean_2", "har_own_mean_5",
+                             "har_own_mean_10", "har_own_mean_20", "har_market_mean_2",
+                             "har_market_mean_5", "har_market_mean_10", "har_market_mean_20"]
+    assert first["har_own_current"] == 19.0
+    assert first["har_own_mean_2"] == 18.5
+    assert first["har_own_mean_20"] == 9.5
+    dates = daily["trade_date"].to_list()
+    intraday_rows = build_nextday_rows(
+        daily, market, intraday=_intraday_fixture(dates, 8, "log_rv"),
+        market_intraday=_intraday_fixture(dates, 8, "market_log_rv"), horizon=30)
+    intraday_har, columns = har_feature_frame(intraday_rows, "single")
+    first = intraday_har.row(0, named=True)
+    assert columns[:8] == [f"har_own_intraday_{slot:02d}" for slot in range(8)]
+    assert columns[-4:] == ["har_own_prior_mean_2", "har_own_prior_mean_5",
+                            "har_own_prior_mean_10", "har_own_prior_mean_19"]
+    assert first["har_own_intraday_00"] == 190.0
+    assert first["har_own_prior_mean_2"] == 17.5

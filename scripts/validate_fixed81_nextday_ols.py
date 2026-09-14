@@ -1,4 +1,4 @@
-"""Independent key, target, eligibility, and boundary checks for next-day OLS."""
+"""Independent key, target, fitting, and prediction checks for next-day OLS/HAR."""
 from __future__ import annotations
 
 import argparse
@@ -11,7 +11,7 @@ import polars as pl
 import yaml
 
 from intraday_volatility.evaluation import add_losses
-from intraday_volatility.fixed81_nextday import nextday_fitting_windows, predictor_columns
+from intraday_volatility.fixed81_nextday import har_feature_frame, nextday_fitting_windows, predictor_columns
 from intraday_volatility.io import atomic_json
 
 
@@ -21,8 +21,8 @@ parser.add_argument("--config", type=Path, default=Path("configs/author_v3.yaml"
 args = parser.parse_args()
 
 manifest = json.loads((args.run / "manifest.json").read_text())
-if manifest.get("model") != "ols" or manifest.get("target") != "next_complete_daily_log_rv":
-    raise SystemExit("not an OLS next-day run")
+if manifest.get("model") not in ("ols", "har") or manifest.get("target") != "next_complete_daily_log_rv":
+    raise SystemExit("not an OLS/HAR next-day run")
 config = yaml.safe_load(args.config.read_text())
 project = args.config.resolve().parent.parent
 root = project / config["artifact_root"]
@@ -68,6 +68,25 @@ actual = prediction.select("trade_date", "ts_code", "target_trade_date", "target
 if not actual.equals(expected_frame):
     raise SystemExit("prediction keys, labels, zero mask, or next-day boundary differ from canonical input")
 
+if manifest["model"] == "har":
+    transformed = {}
+    expected_columns = None
+    for code, frame in frames.items():
+        derived, columns = har_feature_frame(frame, manifest["scheme"])
+        transformed[code] = derived
+        if expected_columns is None:
+            expected_columns = columns
+        elif expected_columns != columns:
+            raise SystemExit("independent HAR feature schemas differ across stocks")
+    frames = transformed
+
+
+def canonical_columns(frame: pl.DataFrame) -> list[str]:
+    if manifest["model"] == "ols":
+        return predictor_columns(frame, manifest["scheme"])
+    _, columns = har_feature_frame(frame, manifest["scheme"])
+    return columns
+
 
 def split(frame: pl.DataFrame, left: int, right: int) -> pl.DataFrame:
     selected = frame.filter((pl.col("trade_date") >= calendar[left]) & (pl.col("trade_date") < calendar[right]))
@@ -84,7 +103,7 @@ for window_index, window in enumerate(windows):
     if manifest["scheme"] in ("universal", "augmented"):
         model = model_lookup[(window_index, None)]
         columns = model["features"]
-        if columns != predictor_columns(next(iter(frames.values())), manifest["scheme"]):
+        if columns != canonical_columns(next(iter(frames.values()))):
             raise SystemExit("stored pooled feature order differs from canonical schema")
         train = pl.concat([split(frame, window["train_start"], window["train_end"]) for frame in frames.values()])
         matrix = np.column_stack((np.ones(train.height), train.select(columns).to_numpy()))
@@ -103,7 +122,7 @@ for window_index, window in enumerate(windows):
         for code, frame in frames.items():
             model = model_lookup[(window_index, code)]
             columns = model["features"]
-            if columns != predictor_columns(frame, manifest["scheme"]):
+            if columns != canonical_columns(frame):
                 raise SystemExit(f"stored feature order differs for {code}")
             train = split(frame, window["train_start"], window["train_end"])
             matrix = np.column_stack((np.ones(train.height), train.select(columns).to_numpy()))
@@ -126,6 +145,6 @@ result = {"status": "passed", "run": str(args.run), "rows": prediction.height,
           "max_beta_difference": max_beta_difference,
           "max_prediction_difference": max_prediction_difference,
           "checks": ["unique keys", "finite predictions", "canonical labels", "daily zero mask",
-                     "next-day embargo", "input hashes", "independent OLS refit", "restored predictions"]}
+                     "next-day embargo", "input hashes", f"independent {manifest['model'].upper()} refit", "restored predictions"]}
 atomic_json(result, args.run / "validation.json")
 print(json.dumps(result))

@@ -158,3 +158,53 @@ def predictor_columns(frame: pl.DataFrame, scheme: str) -> list[str]:
     if not own or not market:
         raise ValueError("next-day feature columns are incomplete")
     return own if scheme in ("single", "universal") else own + market
+
+
+def har_feature_frame(frame: pl.DataFrame, scheme: str) -> tuple[pl.DataFrame, list[str]]:
+    """Build author-inspired HAR predictors under the frozen next-day contract.
+
+    Daily2Daily follows ``hf_hard.py``: current own log RV plus rolling means
+    over 2, 5, 10, and 20 days; Augmented adds the corresponding market
+    means.  Intraday2Daily replaces current own/market daily terms with the
+    ordered current-day intraday vector and computes 2/5/10/19-day summaries
+    only from the retained prior daily values.
+    """
+    if scheme not in ("single", "universal", "augmented"):
+        raise ValueError("scheme must be single, universal, or augmented")
+    own = sorted(column for column in frame.columns if column.startswith("own_"))
+    market = sorted(column for column in frame.columns if column.startswith("market_"))
+    if not own or len(own) != len(market):
+        raise ValueError("next-day own and market feature channels are incomplete")
+    expressions = []
+    names = []
+    if own[0].startswith("own_d2d"):
+        if len(own) != 20:
+            raise ValueError("Daily2Daily HAR requires 20 daily inputs")
+        expressions.append(pl.col(own[-1]).alias("har_own_current")); names.append("har_own_current")
+        for window in (2, 5, 10, 20):
+            name = f"har_own_mean_{window}"
+            expressions.append(pl.mean_horizontal(*[pl.col(column) for column in own[-window:]]).alias(name)); names.append(name)
+        if scheme == "augmented":
+            for window in (2, 5, 10, 20):
+                name = f"har_market_mean_{window}"
+                expressions.append(pl.mean_horizontal(*[pl.col(column) for column in market[-window:]]).alias(name)); names.append(name)
+    elif own[0].startswith("own_i2d"):
+        prior_days = 19
+        if len(own) <= prior_days:
+            raise ValueError("Intraday2Daily HAR lacks current-day intraday inputs")
+        for slot, column in enumerate(own[prior_days:]):
+            name = f"har_own_intraday_{slot:02d}"
+            expressions.append(pl.col(column).alias(name)); names.append(name)
+        for window in (2, 5, 10, 19):
+            name = f"har_own_prior_mean_{window}"
+            expressions.append(pl.mean_horizontal(*[pl.col(column) for column in own[prior_days-window:prior_days]]).alias(name)); names.append(name)
+        if scheme == "augmented":
+            for slot, column in enumerate(market[prior_days:]):
+                name = f"har_market_intraday_{slot:02d}"
+                expressions.append(pl.col(column).alias(name)); names.append(name)
+            for window in (2, 5, 10, 19):
+                name = f"har_market_prior_mean_{window}"
+                expressions.append(pl.mean_horizontal(*[pl.col(column) for column in market[prior_days-window:prior_days]]).alias(name)); names.append(name)
+    else:
+        raise ValueError("unrecognized next-day feature task")
+    return frame.with_columns(expressions), names
