@@ -76,6 +76,9 @@ def main() -> None:
         position = indices.index(index)
         window_specs.append(identity["windows"][position])
         source_identities.append(identity)
+        execution_batch_size = models[0].get(
+            "execution_batch_size", identity.get("execution_batch_size", 1024)
+        )
         records.append({
             "window": index,
             "source_window": os.path.relpath(source, Path.cwd()),
@@ -84,7 +87,9 @@ def main() -> None:
             "source_identity_hash": hashlib.sha256(
                 json.dumps(identity, sort_keys=True, separators=(",", ":")).encode()
             ).hexdigest(),
-            "execution_batch_size": models[0]["execution_batch_size"],
+            "execution_batch_size": execution_batch_size,
+            "execution_batch_size_source": "model_audit" if "execution_batch_size" in models[0]
+                else "run_identity" if "execution_batch_size" in identity else "legacy_author_config",
             "normalized_cache_storage": models[0]["training_audit"].get("normalized_cache_storage", "none"),
             "output_hashes": complete["output_hashes"],
         })
