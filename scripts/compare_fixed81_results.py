@@ -26,6 +26,7 @@ def main():
     frames={}; summary=[]; inputs={}; targets=None
     keys=['trade_date','ts_code','session','time_block']
     folders=['experiments_fixed81_zero_filtered','experiments_fixed81_zero_filtered_mps',
+             'experiments_fixed81_zero_filtered_lasso_optimized',
              'experiments_fixed81_zero_filtered_mps_assembled',
              'experiments_fixed81_zero_filtered_mps_optimized']
     for folder in folders:
