@@ -112,9 +112,11 @@ destination.mkdir(parents=True, exist_ok=False)
 atomic_parquet(result, destination / "predictions.parquet")
 atomic_json({"model": "ols", "scheme": args.scheme, "task": args.task, "target": "next_complete_daily_log_rv",
              "fixed_members": len(members), "rows": result.height, "windows": len(windows),
+             "bounded": args.max_stocks is not None or args.max_windows is not None,
              "nextday_embargo": "origin immediately before test start excluded from fitting",
              "seconds": time.perf_counter() - started,
-             "inputs": {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in [args.config, input_manifest_path, *paths]}}, destination / "manifest.json")
+             "inputs": {str(path): hashlib.sha256(path.read_bytes()).hexdigest()
+                        for path in [args.config, input_manifest_path, Path(__file__), *paths]}}, destination / "manifest.json")
 atomic_json({"windows": windows, "splits": audit}, destination / "sample_audit.json")
 atomic_json({"models": models}, destination / "models.json")
 print(json.dumps({"task": args.task, "scheme": args.scheme, "rows": result.height, "windows": len(windows)}))

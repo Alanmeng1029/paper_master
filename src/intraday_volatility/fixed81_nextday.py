@@ -25,14 +25,15 @@ def nextday_fitting_windows(
     if min(initial, step, warmup) < 1 or validation_days < 0:
         raise ValueError("invalid next-day window parameters")
     # A valid origin needs a next-day target, hence n_days - 1 is exclusive.
+    first_origin = warmup - 1
     for test_start in range(warmup + initial, n_days - 1, step):
         valid_end = test_start - 1
         train_end = valid_end - validation_days
-        if train_end <= warmup:
+        if train_end <= first_origin:
             raise ValueError("insufficient fitting history after next-day embargo")
         test_end = min(n_days - 1, test_start + step)
         yield {
-            "train_start": warmup,
+            "train_start": first_origin,
             "train_end": train_end,
             "validation_start": train_end,
             "validation_end": valid_end,

@@ -30,8 +30,11 @@ root = project / config["artifact_root"]
 daily_root = root / "observations_fixed81_daily"
 members_path = root / "reference" / "fixed_universe" / "members.parquet"
 daily_manifest = daily_root / "manifest.json"
-if not daily_manifest.is_file():
-    raise SystemExit("build canonical daily observations before next-day inputs")
+daily_validation = daily_root / "validation.json"
+if not daily_manifest.is_file() or not daily_validation.is_file():
+    raise SystemExit("build and validate canonical daily observations before next-day inputs")
+if json.loads(daily_validation.read_text()).get("status") != "passed":
+    raise SystemExit("canonical daily observation validation did not pass")
 members = pl.read_parquet(members_path).sort("ts_code")["ts_code"].to_list()
 if len(members) != int(config["fixed_universe"]["expected_member_count"]):
     raise SystemExit("fixed81 inventory mismatch")
@@ -59,7 +62,8 @@ if destination.exists():
     raise SystemExit(f"refusing incomplete next-day output root: {destination}")
 
 market_daily = pl.read_parquet(daily_root / "market_observations.parquet")
-input_paths = [args.config, members_path, daily_manifest, daily_root / "market_observations.parquet", Path(__file__)]
+input_paths = [args.config, members_path, daily_manifest, daily_validation,
+               daily_root / "market_observations.parquet", Path(__file__)]
 if horizon is not None:
     intraday_root = root / "observations_fixed81_zero_flags" / f"horizon={horizon}"
     intraday_manifest = intraday_root / "manifest.json"

@@ -81,7 +81,7 @@ def test_intraday2daily_rejects_missing_slot_before_training():
 def test_nextday_windows_embargo_origin_whose_label_is_first_test_day():
     window = next(nextday_fitting_windows(1300, initial=1000, step=250, warmup=20))
     assert window == {
-        "train_start": 20,
+        "train_start": 19,
         "train_end": 1019,
         "validation_start": 1019,
         "validation_end": 1019,
@@ -89,3 +89,4 @@ def test_nextday_windows_embargo_origin_whose_label_is_first_test_day():
         "test_start": 1020,
         "test_end": 1270,
     }
+    assert window["train_end"] - window["train_start"] == 1000
