@@ -15,7 +15,7 @@
 | 神经网络捕捉复杂交互、且不只是过拟合 | 没有特征敏感度、交互分析、多种子或未见股票迁移试验 | 不能判断 | 不作机制或抗过拟合声明。 |
 | 在未见股票上仍有效，支持 universal volatility mechanism | 未做训练股票与测试股票分离的迁移实验 | 不能判断 | 不使用“universal mechanism”结论。 |
 | SARIMA、XGBoost、LSTM 的完整模型比较支持ML优势 | 三个模型尚未生产 | 不能判断 | 当前表仅列已验收十项候选。 |
-| Intraday2Daily 优于传统日频 HAR/SHAR/HARQ | 唯一日频观测已生产并独立验收；Intraday2Daily、SHAR、HARQ尚未完成 | 不能判断 | 不讨论日内信息预测次日日频RV。 |
+| Intraday2Daily 优于传统日频 HAR/SHAR/HARQ | OLS三方案中，30分钟 Intraday2Daily 的股票等权QLIKE均远差于Daily2Daily，且存在严重低估尾部；其他模型未完成 | 当前不支持 | “在日内零RV保留的A股统一样本上，无正则OLS未从30分钟日内分解中受益。”不外推到其他模型。 |
 | 日内到日频预测存在收盘时段效应 | 未估计 Intraday2Daily 时段系数 | 不能判断 | 不讨论收盘时段的重要性。 |
 | 经济效用（RU、RU-TC）得到改善 | RU尚未计算；RU-TC缺 bid/ask 数据 | 不能判断 | 不报告经济效用结论。 |
 
