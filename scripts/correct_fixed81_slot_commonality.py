@@ -1,4 +1,4 @@
-"""Re-estimate paper Figure 5 per stock, then report equal-stock mean/std.
+"""Re-estimate paper Figure 5 in RV levels per Eq. (5)-(6).
 
 Writes a separate correction artifact; preserves the original pooled-regression plot.
 Run after the training queue to avoid competing for production resources.
@@ -12,11 +12,18 @@ import polars as pl
 from generate_fixed81_commonality import adjusted_r_squared, observation_frame, write_csv
 
 
+def add_paper_rv(frame):
+    """Recover clipped RV levels and form the Eq. (6) arithmetic market RV."""
+    return frame.with_columns(pl.col('log_rv').exp().alias('rv')).with_columns(
+        pl.col('rv').mean().over(['trade_date', 'slot']).alias('market_rv'))
+
+
 def estimate(frame, horizon, nonzero=False):
-    use = frame.filter(~pl.col('rv_zero_before_clip')) if nonzero else frame
+    use = add_paper_rv(frame)
+    use = use.filter(~pl.col('rv_zero_before_clip')) if nonzero else use
     result=[]
     for (slot,code), group in use.group_by(['slot','ts_code']):
-        value, state = adjusted_r_squared(group['log_rv'].to_numpy(),group['market_log_rv'].to_numpy())
+        value, state = adjusted_r_squared(group['rv'].to_numpy(),group['market_rv'].to_numpy())
         result.append(dict(horizon_minutes=horizon,sample='origin_nonzero' if nonzero else 'complete_observation',
                            slot=int(slot),ts_code=code,n=group.height,adjusted_r_squared=value,status=state))
     return sorted(result,key=lambda r:(r['slot'],r['ts_code']))
@@ -51,10 +58,11 @@ def main():
     write_csv(args.output/'slot_summary.csv',summaries)
     (args.output/'manifest.json').write_text(json.dumps(dict(inputs=hashes,
         script_hash=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
-        estimation='per stock and intraday slot across dates; equal-stock mean and sample std; retain negative adjusted R2',
+        estimation='Eq. (5)-(6): per stock RV-level regression on arithmetic-mean market RV, by slot across dates; equal-stock mean and sample std; retain negative adjusted R2',
         note='std is cross-stock dispersion, not standard error; missing/constant regressions are retained in detail'),indent=2))
     (args.output/'REPORT.md').write_text('# Corrected intraday commonality\n\n'
-        'Each stock and slot is regressed separately across dates. Aggregate estimated adjusted R² values with equal stock weights. '
+        'Following Eq. (5)-(6), each stock and slot is regressed in RV levels on the contemporaneous arithmetic-mean market RV across dates. '
+        'The available clipped RV level is recovered by exponentiating stored log RV. Aggregate estimated adjusted R² values with equal stock weights. '
         'The standard deviation measures cross-stock dispersion, not a confidence interval. '
         'Complete-observation and origin-nonzero samples are kept separate. '
         'Read estimated_stocks to identify degenerate regressions. The existing pooled-regression figure is superseded for this purpose.\n')
