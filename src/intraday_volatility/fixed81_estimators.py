@@ -37,6 +37,34 @@ def author_mlp(input_size: int) -> nn.Module:
     )
 
 
+class PaperLSTM(nn.Module):
+    """Appendix-B two-layer 128/64 LSTM with independent sample states."""
+    def __init__(self, sequence_length: int, channels: int):
+        super().__init__()
+        if min(sequence_length, channels) < 1:
+            raise ValueError("positive LSTM sequence dimensions required")
+        self.sequence_length = sequence_length
+        self.channels = channels
+        self.lstm_1 = nn.LSTM(input_size=channels, hidden_size=128, batch_first=True)
+        self.lstm_2 = nn.LSTM(input_size=128, hidden_size=64, batch_first=True)
+        self.output = nn.Linear(64, 1)
+
+    def forward(self, values):
+        if values.ndim == 2:
+            if values.shape[1] != self.sequence_length * self.channels:
+                raise ValueError("flat LSTM input has the wrong width")
+            values = values.reshape(-1, self.sequence_length, self.channels)
+        if values.ndim != 3 or values.shape[1:] != (self.sequence_length, self.channels):
+            raise ValueError("LSTM input must be batch x sequence x channels")
+        sequence, _ = self.lstm_1(values)
+        sequence, _ = self.lstm_2(sequence)
+        return self.output(sequence[:, -1, :])
+
+
+def paper_lstm(sequence_length: int, channels: int) -> nn.Module:
+    return PaperLSTM(sequence_length, channels)
+
+
 class AuthorNormalization:
     """Population variance along training rows, as hf_dnn.mean_var.
 
@@ -268,3 +296,72 @@ def fit_author_mlp(train_x,train_y,valid_x,valid_y,*,seed=42,epochs=200,batch_si
         'validation_execution':'bounded batches with sample-weighted MSE'}
     if cache is not None: cache.cleanup()
     return model,x_stats,y_stats,audit
+
+
+def fit_paper_lstm(train_x, train_y, valid_x, valid_y, *, sequence_length, channels,
+                   seed=42, epochs=100, batch_size=1024, patience=10,
+                   learning_rate=.001, progress=None, finite_check_interval=16):
+    """Fit the paper-specified LSTM on MPS and restore its best validation weights."""
+    if train_x.ndim != 2 or valid_x.ndim != 2:
+        raise ValueError("LSTM fitting expects flat feature matrices")
+    if train_x.shape[1] != sequence_length * channels or valid_x.shape[1] != train_x.shape[1]:
+        raise ValueError("LSTM sequence shape does not match the feature width")
+    if min(len(train_y), len(valid_y), epochs, batch_size, patience, finite_check_interval) < 1:
+        raise ValueError("empty LSTM fit or invalid limits")
+    device = require_mps()
+    torch.manual_seed(seed)
+    x_stats = AuthorNormalization(train_x)
+    y_stats = AuthorNormalization(train_y)
+    normalized_train_x = np.asarray(x_stats.transform(train_x), dtype=np.float32)
+    normalized_valid_x = np.asarray(x_stats.transform(valid_x), dtype=np.float32)
+    normalized_train_y = np.asarray(y_stats.transform(train_y), dtype=np.float32)
+    normalized_valid_y = np.asarray(y_stats.transform(valid_y), dtype=np.float32)
+    train = DataLoader(ArrayRows(normalized_train_x, normalized_train_y), batch_size=batch_size,
+                       shuffle=True, collate_fn=normalized_batch_collate)
+    validation = DataLoader(ArrayRows(normalized_valid_x, normalized_valid_y), batch_size=batch_size,
+                            shuffle=False, collate_fn=normalized_batch_collate)
+    model = paper_lstm(sequence_length, channels).to(device)
+    optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate, eps=1e-8)
+    stopping = BestValidationWeights(patience)
+    history = []
+    for epoch in range(epochs):
+        epoch_started = time.perf_counter()
+        model.train()
+        for batch_index, (x, y) in enumerate(train):
+            x = x.to(device); y = y.to(device)
+            optimizer.zero_grad()
+            loss = nn.functional.mse_loss(model(x).view(-1), y.view(-1))
+            if batch_index % finite_check_interval == 0 and not torch.isfinite(loss).item():
+                raise ValueError("nonfinite LSTM training loss")
+            loss.backward(); optimizer.step()
+        if not torch.isfinite(loss).item():
+            raise ValueError("nonfinite LSTM training loss")
+        torch.mps.synchronize(); training_seconds = time.perf_counter() - epoch_started
+        validation_started = time.perf_counter()
+        model.eval(); total = 0.0; count = 0
+        with torch.no_grad():
+            for x, y in validation:
+                x = x.to(device); y = y.to(device)
+                total += nn.functional.mse_loss(model(x).view(-1), y.view(-1), reduction="sum").item()
+                count += len(y)
+        validation_loss = total / count
+        row = {"epoch": epoch, "validation_mse_standardized": validation_loss,
+               "training_seconds": training_seconds,
+               "validation_seconds": time.perf_counter() - validation_started,
+               "epoch_seconds": time.perf_counter() - epoch_started}
+        history.append(row)
+        if progress is not None:
+            progress(row)
+        if stopping.update(validation_loss, model, epoch):
+            break
+    stopping.restore(model); model.eval(); torch.mps.synchronize()
+    audit = {"epochs": history, "best_epoch": stopping.best_epoch,
+             "best_validation_loss": stopping.best_loss, "refit": False,
+             "device": str(next(model.parameters()).device), "cpu_fallback": False,
+             "architecture": {"hidden": [128, 64], "batch_norm": False,
+                              "sequence_length": sequence_length, "channels": channels},
+             "state_policy": "zero initial state for every independent batch",
+             "mps_tensor_bytes": torch.mps.current_allocated_memory(),
+             "mps_driver_bytes": torch.mps.driver_allocated_memory(),
+             "normalization": "training-only population moments by flattened sequence position"}
+    return model, x_stats, y_stats, audit

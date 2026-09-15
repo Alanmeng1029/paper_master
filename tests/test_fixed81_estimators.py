@@ -9,7 +9,7 @@ import pytest
 from torch import nn
 
 from intraday_volatility.fixed81_estimators import author_mlp, AuthorNormalization
-from intraday_volatility.fixed81_estimators import BestValidationWeights, fit_author_mlp, require_mps, NormalizedRows, ArrayRows, BufferedShuffleBatchSampler, normalized_batch_collate
+from intraday_volatility.fixed81_estimators import BestValidationWeights, fit_author_mlp, require_mps, NormalizedRows, ArrayRows, BufferedShuffleBatchSampler, normalized_batch_collate, paper_lstm
 
 
 def author_classes():
@@ -78,6 +78,17 @@ def test_best_checkpoint_is_copy_and_restores_best_not_last():
     stopping.restore(model)
     torch.testing.assert_close(model.weight,torch.full_like(model.weight,3))
     assert stopping.best_epoch==1
+
+
+def test_paper_lstm_has_128_64_layers_and_accepts_flat_oldest_first_sequence():
+    model = paper_lstm(sequence_length=5, channels=2)
+    assert model.lstm_1.input_size == 2 and model.lstm_1.hidden_size == 128
+    assert model.lstm_2.input_size == 128 and model.lstm_2.hidden_size == 64
+    assert not any(isinstance(layer, torch.nn.BatchNorm1d) for layer in model.modules())
+    values = torch.arange(30, dtype=torch.float32).reshape(3, 10)
+    assert model(values).shape == (3, 1)
+    with pytest.raises(ValueError, match="wrong width"):
+        model(torch.zeros(3, 9))
 
 
 @pytest.mark.skipif(not torch.backends.mps.is_available(),reason='real MPS GPU required; no CPU training fallback')
