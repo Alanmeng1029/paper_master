@@ -186,7 +186,7 @@ Table 5现已完成45/48个统计损失单元。XGBoost九项、MLP六项和LSTM
 | Figure 10 | 交互 | ❌ | 未做 |
 | Table 4 | 未见股票 | ❌ | 未做 |
 | Figure 11 | Intraday2Daily概念示意 | ➖ | 非实证实验，可在写作时重绘 |
-| Table 5 | Intraday2Daily主矩阵 | 🟡 | Panel A 45/48；Panel B未做 |
+| Table 5 | Intraday2Daily主矩阵 | 🟡 | Panel A与无交易成本RU均为45/48；三项Augmented LASSO留空；RU-TC不可得 |
 | Table 6 | SHAR/HARQ | 🟡 | Panel A 24/24完成；MCS、RU及RU-TC未闭环 |
 | Figure 12 | 次日时段系数 | ✅ | 三频率已完成；开盘首段绝对系数最大，收盘排名3/24、2/8、2/4 |
 | Table A.1 | 共同性驱动因素 | ❌ | 未做 |
