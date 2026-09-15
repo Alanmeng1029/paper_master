@@ -5,6 +5,7 @@
 ## 当前论文结果与生产
 
 - [当前论文结果包](paper_results/current/README.md)：30/60分钟正式结果、图表、CSV、口径和当前状态。
+- [原论文完整实验矩阵](paper_results/current/FULL_EXPERIMENT_MATRIX.md)：逐项完成度、缺失实验、协议偏离和补齐顺序。
 - [当前生产计划](planning/PRODUCTION_PLAN.md)：尚未完成实验、验收门槛和执行顺序。
 - [固定81复现规范](author_v3_fixed_universe/README.md)：数据、特征、标签、训练和评估的权威协议。
 

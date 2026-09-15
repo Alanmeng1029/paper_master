@@ -15,6 +15,7 @@
 - [FIGURES.md](FIGURES.md)：论文图表、表格、SVG/PNG 和引用边界。
 - [ORIGINAL_PAPER_COMPARISON.md](ORIGINAL_PAPER_COMPARISON.md)：原论文结论逐项支持度与可写边界。
 - [STATUS.md](STATUS.md)：完成度、运行状态和下一阶段。
+- [FULL_EXPERIMENT_MATRIX.md](FULL_EXPERIMENT_MATRIX.md)：逐表、逐图、逐模型和逐方案的原论文完整实验矩阵与缺口。
 - [METHOD_AND_PROTOCOL.md](METHOD_AND_PROTOCOL.md)：固定81、特征、标签与评估口径。
 - [ASSETS.md](ASSETS.md)：资产保留、历史隔离与清理规则。
 - [figures/](figures/)：当前图表、共同性说明和 PNG/SVG。
