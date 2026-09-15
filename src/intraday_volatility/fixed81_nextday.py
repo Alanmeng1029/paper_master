@@ -43,6 +43,30 @@ def nextday_fitting_windows(
         }
 
 
+def nextday_lasso_windows(
+    n_days: int, *, initial: int = 1000, step: int = 60, warmup: int = 20,
+    train_days: int = 800,
+) -> Iterator[dict[str, int]]:
+    """Yield the author's rolling-800/update-60 LASSO schedule with embargo."""
+    if min(initial, step, warmup, train_days) < 1:
+        raise ValueError("invalid next-day LASSO window parameters")
+    first_origin = warmup - 1
+    for test_start in range(warmup + initial, n_days - 1, step):
+        train_end = test_start - 1
+        train_start = train_end - train_days
+        if train_start < first_origin:
+            raise ValueError("insufficient rolling LASSO history")
+        yield {
+            "train_start": train_start,
+            "train_end": train_end,
+            "validation_start": train_end,
+            "validation_end": train_end,
+            "embargo_origin": test_start - 1,
+            "test_start": test_start,
+            "test_end": min(n_days - 1, test_start + step),
+        }
+
+
 def _require_single_stock(daily: pl.DataFrame) -> str:
     required = {"trade_date", "ts_code", "daily_log_rv", "rv_zero_before_clip"}
     missing = required.difference(daily.columns)

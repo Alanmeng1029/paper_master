@@ -19,6 +19,7 @@ SCHEMES = ("single", "universal", "augmented")
 MODEL_SCHEMES = {
     "ols": SCHEMES,
     "har": SCHEMES,
+    "lasso": ("single", "universal"),
     "mlp": ("universal", "augmented"),
 }
 
@@ -108,11 +109,11 @@ atomic_json({"asset": "fixed81_nextday_core_30m", "candidate_set": [f"{task}_{mo
              "paired_test": "daily stock-equal loss; DM Bartlett HAC bandwidth 5 days; circular five-day block bootstrap 5000 draws seed42",
              "inputs": inputs, "script_hash": sha256(Path(__file__))}, OUTPUT / "manifest.json")
 lines = ["# Daily2Daily versus 30-minute Intraday2Daily: core models", "",
-         "All sixteen runs use the same 87,388 forecast keys and next-day daily-RV labels. Each run passed its independent input, prediction, zero-mask, embargo, and model-restoration checks.", "",
+         "All twenty runs use the same 87,388 forecast keys and next-day daily-RV labels. Each run passed its independent input, prediction, zero-mask, embargo, and model-restoration checks. LASSO retains its native rolling-800-day, update-60-day schedule; other models use five expanding windows.", "",
          "| Task | Model | Scheme | Stock-equal QLIKE | Median stock QLIKE | P90 stock QLIKE | Stock-equal log MSE |",
          "|---|---|---|---:|---:|---:|---:|"]
 for row in sorted(summary, key=lambda item: (item["task"], item["stock_equal_qlike"])):
     lines.append(f'| {row["task"]} | {row["model"]} | {row["scheme"]} | {row["stock_equal_qlike"]:.6f} | {row["stock_median_qlike"]:.6f} | {row["stock_p90_qlike"]:.6f} | {row["stock_equal_log_mse"]:.6f} |')
-lines.extend(["", "The 30-minute OLS and HAR forecasts have extreme QLIKE tails. The zero-slot CSV shows how retained zero intraday inputs relate to this failure; no test-period clipping or row removal is applied. MLP avoids that failure: its 30-minute Universal QLIKE is slightly lower than Daily2Daily Universal, while Augmented is also slightly lower than its Daily2Daily counterpart. Statistical significance is reported in paired_tests.json.", ""])
+lines.extend(["", "The 30-minute OLS, HAR, and LASSO forecasts have extreme QLIKE tails. The zero-slot CSV shows how retained zero intraday inputs relate to this failure; no test-period clipping or row removal is applied. MLP avoids that failure: its 30-minute Universal QLIKE is slightly lower than Daily2Daily Universal, while Augmented is also slightly lower than its Daily2Daily counterpart. Statistical significance is reported in paired_tests.json.", ""])
 (OUTPUT / "REPORT.md").write_text("\n".join(lines), encoding="utf-8")
 print(json.dumps({"output": str(OUTPUT), "alignment": alignment, "summary": summary, "paired_tests": task_tests}))

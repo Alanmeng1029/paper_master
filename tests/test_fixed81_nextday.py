@@ -7,6 +7,7 @@ from intraday_volatility.fixed81_nextday import (
     build_nextday_rows,
     har_feature_frame,
     nextday_fitting_windows,
+    nextday_lasso_windows,
     predictor_columns,
 )
 
@@ -91,6 +92,22 @@ def test_nextday_windows_embargo_origin_whose_label_is_first_test_day():
         "test_end": 1270,
     }
     assert window["train_end"] - window["train_start"] == 1000
+
+
+def test_nextday_lasso_uses_rolling_800_days_and_60_day_updates():
+    windows = list(nextday_lasso_windows(1300, initial=1000, step=60, warmup=20, train_days=800))
+    assert windows[0] == {
+        "train_start": 219,
+        "train_end": 1019,
+        "validation_start": 1019,
+        "validation_end": 1019,
+        "embargo_origin": 1019,
+        "test_start": 1020,
+        "test_end": 1080,
+    }
+    assert windows[1]["train_start"] == 279
+    assert windows[1]["test_start"] == 1080
+    assert all(window["train_end"] - window["train_start"] == 800 for window in windows)
 
 
 def test_har_features_follow_daily_and_intraday_replacement_contracts():
