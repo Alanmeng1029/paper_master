@@ -16,6 +16,7 @@
 | Fig. 8 共同性与OLS改善 | 已按全样本股票共同性、股票内OOS观测等权、组内股票等权重算 | `reports_current/figure8_corrected/` |
 | 日频与日内共同性 | Eq. (5)-(6) RV水平口径；四频率同104月；六月时间块bootstrap | `reports_current/commonality_daily_intraday/` |
 | 首轮次日预测 | Daily2Daily与30分钟Intraday2Daily的OLS/HAR/LASSO/MLP共20项，同87,388键 | `reports_current/nextday_core_30m/` |
+| 次日稳健性模型 | SHAR/HARQ四种输入×三方案共24项；日频ARIMA(1,1,1) Single；全量独立验收 | `reports_current/nextday_robustness/` |
 
 当前30分钟阶段结果中，MLP Universal的股票等权QLIKE为0.210893，OLS Augmented为0.299948。
 30分钟MLP Augmented也已验收（QLIKE 0.211596）。60分钟10项均已通过验收并完成共同样本报告：348,252条、81股票，MLP Universal最佳QLIKE为0.180090。见[60分钟结果](RESULTS_60MIN.md)。
@@ -28,6 +29,8 @@ Fig. 5 证据不支持“收盘共同性最高”：10分钟收盘时段排 24/2
 
 Daily2Daily 与 30 分钟 Intraday2Daily 已建立完全一致的 87,388 个次日全天 RV 预测键。OLS/HAR 三方案、LASSO Single/Universal 和 MLP Universal/Augmented 共20项均已独立验收。Daily2Daily MLP Universal/Augmented QLIKE 为 0.11404/0.11720，30分钟 Intraday2Daily 为 0.11366/0.11485；日内方案方向上略优，但 DM p 值为 0.8588/0.6014，时间块 bootstrap 区间跨 0，尚不支持显著改善。30分钟 OLS/HAR/LASSO 的巨大尾部与日内零 RV 及线性外推有关。见[次日预测结果](RESULTS_NEXTDAY.md)。
 
+次日SHAR/HARQ的日频及10/30/60分钟输入已全部完成。传统日频HARQ Single QLIKE为0.127705；三种日内HARQ最佳QLIKE分别为1.509435、7.054807和6.034042，SHAR日内结果更差。18组配对比较均为日频QLIKE更低，当前不支持原文的SHAR/HARQ日内改善结论。日频ARIMA(1,1,1)的405次拟合全部收敛，但QLIKE为8.027744，存在极端低预测尾部。
+
 论文表图见[冻结结果稿](README.md)，文档定位见[分类入口](../../INDEX.md)。
 
 ## 当前生产与下一步
@@ -38,7 +41,7 @@ Daily2Daily 与 30 分钟 Intraday2Daily 已建立完全一致的 87,388 个次�
 2. 60分钟十项候选、独立验收与比较报告均已完成；
 3. 10分钟十项候选与共同报告已完成，阶段 A 闭环；
 4. 每个频率完成后生成共同样本报告；
-5. 次日 LASSO 已完成；继续补 LSTM、XGBoost、SHAR/HARQ，并扩展10/60分钟输入。
+5. 次日 LASSO、SARIMA、SHAR/HARQ及10/60分钟输入已完成；继续补 LSTM、XGBoost。
 
 ## 当前限制
 

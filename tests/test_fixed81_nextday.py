@@ -1,5 +1,6 @@
 from datetime import date, timedelta
 
+import numpy as np
 import polars as pl
 import pytest
 
@@ -10,6 +11,7 @@ from intraday_volatility.fixed81_nextday import (
     nextday_lasso_windows,
     predictor_columns,
 )
+from intraday_volatility.fixed81_nextday_robust import robust_feature_frame
 
 
 def _daily_fixture(days: int = 23):
@@ -132,3 +134,57 @@ def test_har_features_follow_daily_and_intraday_replacement_contracts():
                             "har_own_prior_mean_10", "har_own_prior_mean_19"]
     assert first["har_own_intraday_00"] == 190.0
     assert first["har_own_prior_mean_2"] == 17.5
+
+
+def test_shar_and_harq_features_follow_paper_robustness_equations():
+    dates, daily, market = _daily_fixture()
+    daily = daily.with_columns(
+        pl.Series("rv_positive", [float(index + 1) for index in range(len(dates))]),
+        pl.Series("rv_negative", [float(index + 2) for index in range(len(dates))]),
+        pl.Series("rq", [float((index + 1) ** 2) for index in range(len(dates))]),
+    )
+    base = build_nextday_rows(daily, market)
+    shar, shar_columns = robust_feature_frame(
+        base, daily, model="shar", scheme="single", epsilon=1e-16, quantiles=[0.0, 1.0]
+    )
+    first = shar.row(0, named=True)
+    assert shar_columns == ["shar_own_positive_current", "shar_own_negative_current",
+                            "shar_own_mean_5", "shar_own_mean_20"]
+    assert first["shar_own_positive_current"] == pytest.approx(np.log(20.0))
+    assert first["shar_own_negative_current"] == pytest.approx(np.log(21.0))
+    assert first["shar_own_mean_5"] == pytest.approx(17.0)
+    harq, harq_columns = robust_feature_frame(
+        base, daily, model="harq", scheme="augmented", epsilon=1e-16, quantiles=[0.0, 1.0]
+    )
+    first = harq.row(0, named=True)
+    assert harq_columns[:4] == ["harq_own_current", "harq_own_rq_interaction",
+                                "harq_own_mean_5", "harq_own_mean_20"]
+    assert first["harq_own_current"] == 19.0
+    assert first["harq_own_rq_interaction"] == pytest.approx(19.0 * 20.0)
+    assert harq_columns[-4:] == ["har_market_mean_2", "har_market_mean_5",
+                                 "har_market_mean_10", "har_market_mean_20"]
+
+
+def test_intraday_harq_pairs_each_rv_slot_with_its_rq_and_keeps_prior_daily_means():
+    dates, daily, market = _daily_fixture()
+    daily = daily.with_columns(
+        pl.lit(1.0).alias("rv_positive"), pl.lit(1.0).alias("rv_negative"), pl.lit(1.0).alias("rq")
+    )
+    base = build_nextday_rows(
+        daily, market, intraday=_intraday_fixture(dates, 8, "log_rv"),
+        market_intraday=_intraday_fixture(dates, 8, "market_log_rv"), horizon=30,
+    )
+    components = _intraday_fixture(dates, 8, "robust_rq").with_columns(
+        pl.lit(4.0).alias("robust_rq"), pl.lit(0.5).alias("robust_rv_positive"),
+        pl.lit(0.25).alias("robust_rv_negative"),
+    )
+    frame, columns = robust_feature_frame(
+        base, daily, model="harq", scheme="single", epsilon=1e-16,
+        quantiles=[0.0, 1.0], intraday_components=components,
+    )
+    first = frame.row(0, named=True)
+    assert len(columns) == 18
+    assert first["harq_own_intraday_00"] == 190.0
+    assert first["harq_own_rq_interaction_00"] == 380.0
+    assert first["harq_own_prior_mean_5"] == 16.0
+    assert first["harq_own_prior_mean_19"] == 9.0

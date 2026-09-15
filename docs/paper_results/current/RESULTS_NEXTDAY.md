@@ -1,6 +1,6 @@
 # 固定81：次日全天波动预测首轮结果
 
-Daily2Daily 与 30分钟 Intraday2Daily 使用完全一致的 87,388 个预测键和次日全天 RV 标签。所有 20 项候选均通过输入指纹、日频零值掩码、跨日 embargo、模型恢复和预测复算验收。
+Daily2Daily 与三种 Intraday2Daily 使用完全一致的 87,388 个预测键和次日全天 RV 标签。首轮20项核心候选以及新增24项SHAR/HARQ和1项日频ARIMA候选均通过输入指纹、日频零值掩码、跨日 embargo、模型恢复和预测复算验收。
 
 | 任务 | 模型 | 方案 | 股票等权QLIKE | 股票等权log MSE |
 |---|---|---|---:|---:|
@@ -25,4 +25,21 @@ MLP 避免了 30分钟 OLS/HAR 的极端低估尾部。与 Daily2Daily 的同方
 
 完整 16 项汇总、最差预测、日内零时段分层和配对检验位于 `artifacts/research_v3_author/reports_current/nextday_core_30m/`。MLP 使用作者 128/32 架构、学习率 0.001、patience 10、seed 42、最佳验证权重恢复；执行 batch 4096 是已披露的吞吐适配。
 
-LASSO沿用作者原生的滚动800日、每60日更新口径；其窗口数量与其他模型不同，但预测键相同。LSTM、XGBoost、SHAR 和 HARQ 尚未纳入本表，故这仍不是最终模型排名。
+LASSO沿用作者原生的滚动800日、每60日更新口径；其窗口数量与其他模型不同，但预测键相同。
+
+## SARIMA、SHAR与HARQ补充
+
+原文日频列所称的SARIMA实际按正文设定为ARIMA(1,1,1)，只定义Single方案。本次81股×5窗共405次拟合全部收敛，独立重拟合及逐日状态恢复误差为0；股票等权QLIKE/log MSE为8.027744/0.220060。其QLIKE受到少数极端低预测主导，不具备竞争力。
+
+| 输入 | SHAR最佳方案QLIKE | HARQ最佳方案QLIKE |
+|---|---:|---:|
+| Daily2Daily | Universal 0.216211 | Single 0.127705 |
+| Intraday10m2Daily | Single 7.267756 | Single 1.509435 |
+| Intraday30m2Daily | Augmented 72.410644 | Augmented 7.054807 |
+| Intraday60m2Daily | Augmented 33.305909 | Augmented 6.034042 |
+
+SHAR/HARQ使用原文式(25)至(28)：半方差经与RV一致的前向填充、全样本截尾和对数变换；RQ保留水平值，HARQ交互项为`log(RV)×sqrt(RQ)`。Augmented增加已验收的市场HAR波动通道；原文没有定义市场半方差或市场RQ。作者仓库没有对应脚本，因此这些结果标为论文公式补充实现。
+
+所有18组“日内输入减日频输入”比较都显示日频方案QLIKE更低。DM检验因极端尾部而未达到5%显著性，但五日时间块bootstrap区间全部位于“日频更好”一侧。当前A股结果不支持原论文“日内SHAR/HARQ普遍改善次日预测”的结论。完整汇总与配对检验位于`artifacts/research_v3_author/reports_current/nextday_robustness/`。
+
+次日LSTM和XGBoost尚未纳入，因此本表仍不是最终模型排名。
