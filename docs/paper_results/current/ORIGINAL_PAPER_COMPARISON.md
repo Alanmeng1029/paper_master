@@ -14,7 +14,7 @@
 | 加入市场RV（Augmented）普遍提高预测 | OLS、HAR的Augmented在30/60分钟均优于Universal和Single；MLP Augmented略差于Universal，DM不显著；没有Augmented LASSO | 部分支持 | “市场RV显著改善OLS/HAR，但未改善MLP；增益具有模型依赖性。” |
 | 神经网络捕捉复杂交互、且不只是过拟合 | 没有特征敏感度、交互分析、多种子或未见股票迁移试验 | 不能判断 | 不作机制或抗过拟合声明。 |
 | 在未见股票上仍有效，支持 universal volatility mechanism | 未做训练股票与测试股票分离的迁移实验 | 不能判断 | 不使用“universal mechanism”结论。 |
-| SARIMA、XGBoost、LSTM 的完整模型比较支持ML优势 | 日频ARIMA(1,1,1)已完成但QLIKE为8.027744；LSTM正在生产，XGBoost未完成 | 不能判断 | 完成LSTM与XGBoost后再作完整排名。 |
+| SARIMA、XGBoost、LSTM 的完整模型比较支持ML优势 | 日频ARIMA(1,1,1)已完成但QLIKE为8.027744；Intraday2Daily XGBoost九项已完成，但下一block和Daily2Daily XGBoost仍缺；LSTM正在生产 | 不能判断 | 完成剩余LSTM与XGBoost后再作完整排名。 |
 | Intraday2Daily 优于传统日频 HAR/SHAR/HARQ | MLP Universal/Augmented方向上略优但不显著；SHAR/HARQ的18组日内对日频比较均为日频QLIKE更低，日内线性预测存在严重低估尾部 | 不支持线性模型结论；MLP仅方向性支持 | “MLP使用日内输入的平均损失略低但不显著；HAR、SHAR、HARQ等线性模型未从日内分解中受益。” |
 | 日内到日频预测存在收盘时段效应 | 未估计 Intraday2Daily 时段系数 | 不能判断 | 不讨论收盘时段的重要性。 |
 | 经济效用（RU、RU-TC）得到改善 | RU尚未计算；RU-TC缺 bid/ask 数据 | 不能判断 | 不报告经济效用结论。 |

@@ -16,4 +16,4 @@
 
 图表口径、异常样本和输入哈希见 [图表说明](figures/REPORT.md) 与 [manifest](figures/manifest.json)。
 
-次日核心结果及SHAR/HARQ/SARIMA稳健性表已完成，分别见[核心报告](../../../artifacts/research_v3_author/reports_current/nextday_core_30m/REPORT.md)和[稳健性报告](../../../artifacts/research_v3_author/reports_current/nextday_robustness/REPORT.md)。尚未完成：MLP特征/交互敏感度、时段消融、未见股票迁移、次日LSTM/XGBoost、情绪与网络稳健性图表。
+次日核心结果、SHAR/HARQ/SARIMA稳健性表及Intraday2Daily XGBoost九项已完成，分别见[核心报告](../../../artifacts/research_v3_author/reports_current/nextday_core_30m/REPORT.md)、[稳健性报告](../../../artifacts/research_v3_author/reports_current/nextday_robustness/REPORT.md)和[XGBoost报告](../../../artifacts/research_v3_author/reports_current/nextday_xgboost/REPORT.md)。尚未完成：MLP特征/交互敏感度、时段消融、未见股票迁移、次日LSTM、情绪与网络稳健性图表。

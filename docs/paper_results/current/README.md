@@ -7,7 +7,7 @@
 | 频率 | 候选 | 共同样本 | 最低QLIKE | 报告 |
 |---|---:|---:|---:|---|
 | 30分钟 | 10 | 696,314 | MLP Universal，0.210893 | [结果](RESULTS_30MIN.md) |
-| 60分钟 | 11 | 348,252 | LSTM Universal，0.179423 | [结果](RESULTS_60MIN.md) |
+| 60分钟 | 12 | 348,252 | LSTM Augmented，0.177562 | [结果](RESULTS_60MIN.md) |
 | 10分钟 | 10 | 2,085,481 | MLP Universal，0.315139 | [结果](RESULTS_10MIN.md) |
 
 ## 目录

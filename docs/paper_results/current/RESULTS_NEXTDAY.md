@@ -57,4 +57,4 @@ SHAR/HARQ使用原文式(25)至(28)：半方差经与RV一致的前向填充、�
 
 所有18组“日内输入减日频输入”比较都显示日频方案QLIKE更低。DM检验因极端尾部而未达到5%显著性，但五日时间块bootstrap区间全部位于“日频更好”一侧。当前A股结果不支持原论文“日内SHAR/HARQ普遍改善次日预测”的结论。完整汇总与配对检验位于`artifacts/research_v3_author/reports_current/nextday_robustness/`。
 
-次日LSTM和XGBoost尚未纳入，10/60分钟MLP也未完成，因此本表仍不是最终模型排名。
+次日XGBoost九项已完成，且每个频率均为Universal优于Augmented、Augmented优于Single。Universal的QLIKE/log MSE分别为10分钟0.114449/0.187657、30分钟0.113750/0.188130、60分钟0.113906/0.189178。Universal相对Single在两种损失上均显著改善；相对Augmented的log MSE改善也均显著，QLIKE仅30分钟达到5%显著。完整报告位于`reports_current/nextday_xgboost/`。次日LSTM和10/60分钟MLP尚未完成，因此本表仍不是最终模型排名。
