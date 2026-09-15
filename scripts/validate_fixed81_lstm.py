@@ -44,6 +44,13 @@ def main():
     manifest=json.loads((args.run/'manifest.json').read_text())
     if manifest['model']!='lstm' or manifest['refit'] or manifest['horizon'] not in (10,30,60): raise ValueError('wrong LSTM protocol')
     horizon=manifest['horizon']; bins=240//horizon
+    sequence_layout=manifest.get('sequence_layout','block')
+    if sequence_layout not in ('block','day'): raise ValueError('unknown LSTM sequence layout')
+    base_channels=2 if manifest['scheme']=='augmented' else 1
+    sequence_length=20*bins if sequence_layout=='block' else 20
+    channels=base_channels if sequence_layout=='block' else bins*base_channels
+    if manifest.get('sequence_length',sequence_length)!=sequence_length or manifest.get('channels',channels)!=channels:
+        raise ValueError('manifest LSTM layout dimensions differ')
     if manifest['bounded'] and not args.allow_bounded: raise ValueError('not a full production run')
     if not manifest['bounded'] and (manifest['fixed_members']!=81 or manifest['windows']!=5): raise ValueError('incomplete full run')
     for name,expected in manifest['identity']['hashes'].items():
@@ -94,7 +101,9 @@ def main():
             stats=np.load(stats_file)
             width=2*20*bins if manifest['scheme']=='augmented' else 20*bins
             assert entry['feature_columns']==[f'f_{i:04}' for i in range(width)]
-            model=paper_lstm(20*bins,2 if manifest['scheme']=='augmented' else 1).to(device)
+            assert entry.get('sequence_layout','block')==sequence_layout
+            assert entry.get('sequence_length',sequence_length)==sequence_length and entry.get('channels',channels)==channels
+            model=paper_lstm(sequence_length,channels).to(device)
             model.load_state_dict(torch.load(weight_file,map_location='cpu',weights_only=True)); model.eval()
             assert entry['training_audit']['device'].startswith('mps') and entry['training_audit']['cpu_fallback'] is False
             total_x=np.zeros(width); total_y=0.; nt=nv=0; validation_loss=0.
@@ -163,6 +172,7 @@ def main():
     assert np.isfinite(qlike).all() and np.isfinite(mse).all()
     losses=predictions.select('ts_code').with_columns(pl.Series('qlike',qlike),pl.Series('log_mse',mse)).group_by('ts_code').mean()
     report={'model':'lstm','scheme':manifest['scheme'],'rows':predictions.height,'stocks':len(codes),'windows':len(audits),
+            'sequence_layout':sequence_layout,'sequence_length':sequence_length,'channels':channels,
             'independent_numpy_features':True,'restored_best_weights_verified':True,'all_split_masks_verified':True,
             'max_prediction_difference':max_prediction_difference,'max_mean_difference':max_mean_difference,
             'max_variance_difference':max_variance_difference,'stock_equal_qlike':losses['qlike'].mean(),

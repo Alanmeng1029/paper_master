@@ -34,6 +34,7 @@ def main():
     p.add_argument('--max-epochs',type=int)
     p.add_argument('--window-index',type=int)
     p.add_argument('--execution-batch-size',type=int)
+    p.add_argument('--sequence-layout',choices=['block','day'],default='block')
     p.add_argument('--output-root',type=Path)
     p.add_argument('--resume',action='store_true')
     p.add_argument('--dry-run',action='store_true')
@@ -87,6 +88,10 @@ def main():
     if epochs>int(cfg['lstm_epochs']): raise ValueError('pilot epoch cap cannot exceed formal specification')
     width=20*bins*(2 if args.scheme=='augmented' else 1)
     columns=[f'f_{i:04}' for i in range(width)]
+    base_channels=2 if args.scheme=='augmented' else 1
+    sequence_length=20*bins if args.sequence_layout=='block' else 20
+    channels=base_channels if args.sequence_layout=='block' else bins*base_channels
+    if sequence_length*channels != width: raise ValueError('LSTM layout does not preserve every feature')
     if args.dry_run:
         # Diagnostic only: independently count eligible rows before fitting.
         zero={c:pl.read_parquet(obs/f'stock={c}/observations.parquet',columns=['rv_zero_before_clip'])['rv_zero_before_clip'].to_numpy() for c in codes}
@@ -101,7 +106,7 @@ def main():
                'max_epochs':epochs,'first_test_origin':str(calendar[window_specs[0][1][1]]),
                'window_indices':[wi for wi,_ in window_specs],'execution_batch_size':batch_size,
                'validation_days':cfg['validation_days'],'seed':cfg['seed'],'refit':False,'device':device_name,'cpu_fallback':False,
-               'sequence_length':20*bins,'channels':2 if args.scheme=='augmented' else 1,'row_counts':row_counts})
+               'sequence_layout':args.sequence_layout,'sequence_length':sequence_length,'channels':channels,'row_counts':row_counts})
         return
     binary=project/'rust/target/release/intraday-vol-features-v3-rust'
     market=obs/'market_observations.parquet'
@@ -113,6 +118,7 @@ def main():
     identity={'hashes':hashes,'codes':codes,'scheme':args.scheme,'horizon':horizon,
               'windows':[window for _,window in window_specs],'window_indices':[wi for wi,_ in window_specs],
               'epochs':epochs,'execution_batch_size':batch_size,
+              'sequence_layout':args.sequence_layout,'sequence_length':sequence_length,'channels':channels,
               'python':sys.version,'torch':str(torch.__version__),'numpy':np.__version__,'device':str(device),'cpu_fallback':False}
     # JSON round trip normalizes window tuples for strict resumed comparison.
     identity=json.loads(json.dumps(identity))
@@ -163,7 +169,7 @@ def main():
                     for split in ['train','validation']: (tmp/f'{code}-{split}.parquet').unlink()
                 def progress(row): print({'window':window,'model':group_id,**row},flush=True)
                 model,xstats,ystats,audit=fit_paper_lstm(x,y,vx,vy,
-                    sequence_length=20*bins,channels=2 if args.scheme=='augmented' else 1,
+                    sequence_length=sequence_length,channels=channels,
                     seed=int(cfg['seed']),epochs=epochs,batch_size=batch_size,
                     patience=int(cfg['patience']),learning_rate=float(cfg['neural_learning_rate']),progress=progress)
                 model_root=window_root/'checkpoints'/group_id; model_root.mkdir(parents=True,exist_ok=True)
@@ -172,7 +178,9 @@ def main():
                 torch.save({name:value.detach().cpu() for name,value in model.state_dict().items()},weights)
                 np.savez(stats,x_mean=xstats.mean,x_variance=xstats.variance,y_mean=ystats.mean,y_variance=ystats.variance)
                 models.append({'stocks':group,'training_rows':len(y),'validation_rows':len(vy),'seed':cfg['seed'],
-                    'feature_columns':columns,'execution_batch_size':batch_size,'training_audit':audit,
+                    'feature_columns':columns,'execution_batch_size':batch_size,
+                    'sequence_layout':args.sequence_layout,'sequence_length':sequence_length,'channels':channels,
+                    'training_audit':audit,
                     'checkpoint_hashes':{str(p.relative_to(window_root)):digest(p) for p in [weights,stats]}})
                 del x,y,vx,vy
                 (tmp/'train.bin').unlink(); (tmp/'valid.bin').unlink()
@@ -205,8 +213,10 @@ def main():
     atomic_json({'model':'lstm','scheme':args.scheme,'horizon':horizon,'bounded':bounded,'fixed_members':len(codes),
         'windows':len(window_specs),'window_indices':[wi for wi,_ in window_specs],
         'execution_batch_size':batch_size,'author_batch_size':int(cfg['batch_size']),
+        'sequence_layout':args.sequence_layout,'sequence_length':sequence_length,'channels':channels,
         'rows':result.height,'refit':False,'zero_rv_policy':policy,'author_deviation':True,'device':str(device),'cpu_fallback':False,
         'model_provenance':'paper_appendix_B_supplement_no_author_script',
+        'sequence_layout_provenance':'paper_prescribes_lag_window_but_not_tensor_layout',
         'ensemble_deviation':'single seed42 instead of paper ten-model ensemble',
         'attempt_seconds':time.perf_counter()-started,'total_window_seconds':sum(w['seconds'] for w in window_audits),
         'peak_rss_bytes':max(w['peak_rss_bytes'] for w in window_audits),'identity':identity},dest/'manifest.json')
