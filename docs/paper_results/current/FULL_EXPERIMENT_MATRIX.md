@@ -17,11 +17,11 @@
 
 | 原论文矩阵 | 原论文单元数 | 当前完成 | 完成率 | 说明 |
 |---|---:|---:|---:|---|
-| Table 3 Panel A：下一block/日频主模型 | 68 | 41 | 60.3% | 三个日内频率各10项；日频11项 |
+| Table 3 Panel A：下一block/日频主模型 | 68 | 42 | 61.8% | 10/30分钟各10项；60分钟11项；日频11项 |
 | Table 3 Panel B：RU | 68 | 0 | 0% | 已有预测可计算，但尚未生产 |
 | Table 4 Panel A：未见股票迁移 | 44 | 0 | 0% | 旧V2留出实验不属于严格固定81外部迁移 |
 | Table 4 Panel B：RU | 44 | 0 | 0% | 依赖迁移预测 |
-| Table 5 Panel A：Intraday2Daily主模型 | 48 | 14 | 29.2% | 30分钟10项，10/60分钟各2项 |
+| Table 5 Panel A：Intraday2Daily主模型 | 48 | 26 | 54.2% | 30分钟10项，10/60分钟各8项 |
 | Table 5 Panel B：RU | 48 | 0 | 0% | 尚未生产 |
 | Table 6 Panel A：SHAR/HARQ稳健性 | 24 | 24 | 100% | 日频和10/30/60分钟、三方案全部完成 |
 | Table 6 Panel B：RU | 24 | 0 | 0% | 尚未生产 |
@@ -74,14 +74,14 @@
 | XGBoost Augmented | ❌ | ❌ | ❌ | ❌ | 同上 |
 | MLP Universal | ✅ | ✅ | ✅ | ✅ | 作者代码架构；单seed42；10分钟由已验收的不同batch窗口组装 |
 | MLP Augmented | ✅ | ✅ | ✅ | ✅ | 全量、独立验收 |
-| LSTM Universal | ❌ | ❌ | 🧪 | ❌ | 60分钟前4/5窗已验收，第5窗训练中；尚无完整候选 |
+| LSTM Universal | ❌ | ❌ | ✅ | ❌ | 60分钟五窗、348,252条预测及独立权重恢复验收完成 |
 | LSTM Augmented | ❌ | ❌ | ❌ | ❌ | 未启动 |
 
-三个日内频率现有正式候选均为10项，共同预测键分别为2,085,481、696,314和348,252。MLP Universal在现有候选中QLIKE最低，分别为0.315139、0.210893和0.180090。由于XGBoost和LSTM未完成，尚不能复述原论文“神经网络整体优于线性和树模型”的完整结论。
+10/30分钟现有正式候选各10项，60分钟为11项，共同预测键分别为2,085,481、696,314和348,252。10/30分钟MLP Universal的QLIKE最低，分别为0.315139和0.210893；60分钟LSTM Universal以0.179423略优于MLP Universal的0.180090。由于其他LSTM方案和XGBoost未完成，尚不能复述原论文“神经网络整体优于线性和树模型”的完整结论。
 
 Table 3仍有以下面板缺口：
 
-- **Panel A统计损失**：缺27个单元，其中XGBoost 12个、LSTM 8个、日内SARIMA 3个、Augmented LASSO 4个。
+- **Panel A统计损失**：缺26个单元，其中XGBoost 12个、LSTM 7个、日内SARIMA 3个、Augmented LASSO 4个。
 - **MCS标记**：三个日内频率仅对当前10项候选完成；模型集合扩展后必须重算。日频尚无完整共同候选MCS。
 - **Panel B经济价值**：所有模型的RU尚未计算。
 - **RU-TC**：当前没有bid/ask和90日中位买卖价差，无法严格复现。
@@ -116,16 +116,16 @@ Table 5的标签始终是次日全天RV。每个输入频率有16个有效单元
 
 | 模型/方案 | 10m→Daily | 30m→Daily | 60m→Daily | 缺口 |
 |---|---|---|---|---|
-| HAR Single/Universal/Augmented | ❌/❌/❌ | ✅/✅/✅ | ❌/❌/❌ | 10/60分钟共6项 |
-| OLS Single/Universal/Augmented | ❌/❌/❌ | ✅/✅/✅ | ❌/❌/❌ | 10/60分钟共6项 |
+| HAR Single/Universal/Augmented | ✅/✅/✅ | ✅/✅/✅ | ✅/✅/✅ | 三个频率均完成 |
+| OLS Single/Universal/Augmented | ✅/✅/✅ | ✅/✅/✅ | ✅/✅/✅ | 三个频率均完成 |
 | LASSO Single/Universal/Augmented | ✅/✅/❌ | ✅/✅/❌ | ✅/✅/❌ | Augmented三项按当前方案留空 |
 | XGBoost Single/Universal/Augmented | ❌/❌/❌ | ❌/❌/❌ | ❌/❌/❌ | 9项 |
 | MLP Universal/Augmented | ❌/❌ | ✅/✅ | ❌/❌ | 10/60分钟共4项 |
 | LSTM Universal/Augmented | ❌/❌ | ❌/❌ | ❌/❌ | 6项 |
 
-30分钟MLP Universal的log MSE由Daily2Daily的0.189216降至0.185073，DM p约1.1×10⁻⁶，五日块bootstrap区间为[0.00249, 0.00583]，支持log MSE层面的显著改善；QLIKE仅方向改善且不显著。Augmented MLP的log MSE改善不显著。线性HAR/OLS/LASSO没有从30分钟日内拆分受益。
+30分钟MLP Universal的log MSE由Daily2Daily的0.189216降至0.185073，DM p约1.1×10⁻⁶，五日块bootstrap区间为[0.00249, 0.00583]，支持log MSE层面的显著改善；QLIKE仅方向改善且不显著。Augmented MLP的log MSE改善不显著。三频率HAR/OLS的log MSE均显著差于对应Daily2Daily；QLIKE受少数严重低估尾部主导。LASSO在三个频率也未获得稳定改善。
 
-Table 5尚缺34/48个统计损失单元，且完整候选集的DM、MCS、RU均未完成。
+Table 5尚缺22/48个统计损失单元：XGBoost 9项、MLP 4项、LSTM 6项及按当前方案留空的Augmented LASSO 3项。完整候选集的DM、MCS、RU仍未完成。
 
 ## Table 6：SHAR/HARQ稳健性
 
@@ -148,7 +148,7 @@ Table 5尚缺34/48个统计损失单元，且完整候选集的DM、MCS、RU均�
 
 | 原论文项目 | 当前状态 | 尚需完成 |
 |---|---|---|
-| OLS Augmented逐时段系数 | ❌ | 先完成10/60分钟OLS Intraday2Daily，再统一画三频率标准化系数 |
+| OLS Augmented逐时段系数 | 🧪 | 三频率OLS Intraday2Daily已完成；尚需统一提取、标准化并生成Figure 12 |
 | 收盘时段是否最重要 | ❌ | 不能仅比较系数；需MLP敏感度、时段交互、移除收盘与其他等长时段后重训 |
 | 时段消融的不确定性 | ❌ | 同测试键、同训练预算，配对DM与时间块bootstrap |
 
@@ -179,14 +179,14 @@ Table 5尚缺34/48个统计损失单元，且完整候选集的DM、MCS、RU均�
 | Table 2 | 共同性统计 | 🟡 | 均值/标准差完成，VIX相关列缺失 |
 | Figure 5 | 时段共同性 | ✅ | 完成，A股结论与原文相反 |
 | Figure 6 | XGBoost概念示意 | ➖ | 非实证实验，可在写作时重绘 |
-| Table 3 | 主预测矩阵 | 🟡 | Panel A 41/68；Panel B未做 |
+| Table 3 | 主预测矩阵 | 🟡 | Panel A 42/68；Panel B未做 |
 | Figure 7 | OLS方案差异 | 🟡 | 三个日内面板完成，日频面板缺失 |
 | Figure 8 | 共同性五分位 | 🟡 | 三个日内面板完成，日频面板缺失 |
 | Figure 9 | 敏感度 | ❌ | 未做 |
 | Figure 10 | 交互 | ❌ | 未做 |
 | Table 4 | 未见股票 | ❌ | 未做 |
 | Figure 11 | Intraday2Daily概念示意 | ➖ | 非实证实验，可在写作时重绘 |
-| Table 5 | Intraday2Daily主矩阵 | 🟡 | Panel A 14/48；Panel B未做 |
+| Table 5 | Intraday2Daily主矩阵 | 🟡 | Panel A 26/48；Panel B未做 |
 | Table 6 | SHAR/HARQ | 🟡 | Panel A 24/24完成；MCS、RU及RU-TC未闭环 |
 | Figure 12 | 次日时段系数 | ❌ | 未做 |
 | Table A.1 | 共同性驱动因素 | ❌ | 未做 |
@@ -202,7 +202,7 @@ Table 5尚缺34/48个统计损失单元，且完整候选集的DM、MCS、RU均�
 3. A股不呈现原论文的收盘共同性峰值。
 4. 单纯池化训练的效果依赖模型与频率，不能宣称Universal普遍改善。
 5. 市场RV改善OLS/HAR，但没有改善MLP；改善幅度也不随共同性单调提高。
-6. MLP Universal在当前完成的三个下一block候选集合中最好，但LSTM和XGBoost缺失使“所有模型中最好”仍不能成立。
+6. 10/30分钟MLP Universal在当前候选中最好；60分钟LSTM Universal略优于MLP，但其余LSTM和XGBoost缺失使“所有模型中最好”仍不能成立。
 7. 30分钟Intraday2Daily MLP Universal显著降低log MSE，但QLIKE改善不显著。
 8. HAR、OLS、LASSO、SHAR和HARQ没有从日内拆分获得稳定的次日预测增益；SHAR/HARQ的log MSE显著更差。
 
@@ -218,9 +218,9 @@ Table 5尚缺34/48个统计损失单元，且完整候选集的DM、MCS、RU均�
 
 ## 完整补齐顺序
 
-1. **冻结60分钟LSTM**：完成Universal第5窗、合并验收；再完成Augmented五窗。
+1. **完成60分钟LSTM**：Universal五窗已合并验收；继续完成正在生产的Augmented五窗。
 2. **完成下一block模型列**：重新测量30/10分钟LSTM batch并完成四项；实现XGBoost十二项和日内SARIMA三项。
-3. **快速补齐Table 5线性缺口**：完成10/60分钟HAR与OLS共12项；随后补10/60分钟MLP四项。
+3. **继续Table 5**：10/60分钟HAR与OLS共12项已完成；随后补10/60分钟MLP四项。
 4. **完成次日非线性模型**：XGBoost九项；LSTM的Daily2Daily两项及Intraday2Daily六项。
 5. **处理Augmented LASSO边界**：坚持当前预注册留空并在论文声明，或另立论文公式补充实现；不得混称作者代码复现。
 6. **重算统计结论**：Table 3/5/6完整共同键、MSE、QLIKE、DM和MCS；随后计算无交易成本RU。

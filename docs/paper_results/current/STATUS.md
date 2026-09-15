@@ -17,9 +17,11 @@
 | 日频与日内共同性 | Eq. (5)-(6) RV水平口径；四频率同104月；六月时间块bootstrap | `reports_current/commonality_daily_intraday/` |
 | 首轮次日预测 | Daily2Daily与30分钟Intraday2Daily的OLS/HAR/LASSO/MLP共20项，同87,388键 | `reports_current/nextday_core_30m/` |
 | 次日稳健性模型 | SHAR/HARQ四种输入×三方案共24项；日频ARIMA(1,1,1) Single；全量独立验收 | `reports_current/nextday_robustness/` |
+| 60分钟LSTM Universal | 5窗、348,252条，MPS训练及独立权重恢复验收通过；QLIKE/log MSE为0.179423/0.279242 | `experiments_fixed81/model=lstm/scheme=universal/horizon=60/` |
+| 三频率次日线性比较 | Daily2Daily与10/30/60分钟Intraday2Daily的OLS/HAR共24项，同87,388键 | `reports_current/nextday_linear_all/` |
 
 当前30分钟阶段结果中，MLP Universal的股票等权QLIKE为0.210893，OLS Augmented为0.299948。
-30分钟MLP Augmented也已验收（QLIKE 0.211596）。60分钟10项均已通过验收并完成共同样本报告：348,252条、81股票，MLP Universal最佳QLIKE为0.180090。见[60分钟结果](RESULTS_60MIN.md)。
+30分钟MLP Augmented也已验收（QLIKE 0.211596）。60分钟现有11项候选：原10项共同报告已闭环，新增LSTM Universal也已通过全量验收。LSTM Universal的QLIKE为0.179423，略优于MLP Universal的0.180090；加入LSTM后的DM/MCS尚需重算。见[60分钟结果](RESULTS_60MIN.md)。
 
 10分钟十项候选已全部生产、独立验收并完成共同样本 DM/MCS 报告。MLP Universal 的股票等权 QLIKE 为 0.315139，MLP Augmented 为 0.320020；Universal 领先。LASSO Universal 为 0.649604，LASSO Single 为 19.715526，后者的高方差尾部导致它虽进入 5% MCS，但平均损失并不具备竞争力。MLP Universal 由前三窗 batch 1024 和后两窗 batch 4096 组装，混合执行参数已完整披露。
 
@@ -33,15 +35,18 @@ Daily2Daily 与 30 分钟 Intraday2Daily 已建立完全一致的 87,388 个次�
 
 论文表图见[冻结结果稿](README.md)，文档定位见[分类入口](../../INDEX.md)。
 
+
+10/60分钟Intraday2Daily的HAR和OLS三方案共12项已全量验收。三个日内频率的线性规格在log MSE上均显著差于对应Daily2Daily；QLIKE均受少数严重低估尾部主导。完整24项线性报告位于`reports_current/nextday_linear_all/`。
+
 ## 当前生产与下一步
 
-训练最多同时运行三项独立任务，内存总量上限为16 GiB；只允许一个MLP占用MPS，避免两个神经网络互相争用统一内存。10分钟MLP的已验收高吞吐执行配置为batch 4096加float32规范化缓存；每一项完成后独立验证，再写入正式比较报告。
+训练最多同时运行三项独立任务，内存总量上限为16 GiB；只允许一个神经网络占用MPS，避免训练互相争用统一内存。已验收的高吞吐执行配置为batch 4096加float32规范化缓存；每一项完成后独立验证，再写入正式比较报告。
 
 1. 整理并冻结当前完成资产、文档和归档清单；
-2. 60分钟十项候选、独立验收与比较报告均已完成；
+2. 60分钟原十项候选已闭环，LSTM Universal作为第11项已验收，待重算DM/MCS；
 3. 10分钟十项候选与共同报告已完成，阶段 A 闭环；
 4. 每个频率完成后生成共同样本报告；
-5. 次日 LASSO、SARIMA、SHAR/HARQ及10/60分钟输入已完成；继续补 LSTM、XGBoost。
+5. 次日 LASSO、SARIMA、SHAR/HARQ及三频率HAR/OLS已完成；继续补MLP、LSTM、XGBoost。
 
 ## 当前限制
 
