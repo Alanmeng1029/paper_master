@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+import copy
 import hashlib
 import json
 from pathlib import Path
@@ -79,14 +81,20 @@ def main() -> None:
     parser.add_argument("--scheme", choices=["single", "universal", "augmented"], required=True)
     parser.add_argument("--horizon", type=int, choices=[10, 30, 60], required=True)
     parser.add_argument("--threads", type=int, default=2)
+    parser.add_argument("--model-workers", type=int, default=1,
+                        help="concurrent independent models for the Single scheme")
+    parser.add_argument("--upgrade-resume-implementation", action="store_true",
+                        help="reuse verified windows made by the serial version")
     parser.add_argument("--max-windows", type=int)
     parser.add_argument("--max-stocks", type=int)
     parser.add_argument("--output-root", type=Path)
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
-    if min(args.threads, args.max_windows or 1, args.max_stocks or 1) < 1:
+    if min(args.threads, args.model_workers, args.max_windows or 1, args.max_stocks or 1) < 1:
         raise SystemExit("thread and execution bounds must be positive")
+    if args.scheme != "single" and args.model_workers != 1:
+        raise SystemExit("pooled XGBoost has one model; --model-workers must be 1")
     bounded = args.max_windows is not None or args.max_stocks is not None
     if bounded and args.output_root is None and not args.dry_run:
         raise SystemExit("bounded runs require --output-root")
@@ -151,6 +159,7 @@ def main() -> None:
                     "windows": len(windows),
                     "features": width,
                     "threads": args.threads,
+                    "model_workers": args.model_workers,
                     "validation_days": int(config["validation_days"]),
                     "model_inventory_per_window": len(members) if args.scheme == "single" else 1,
                 }
@@ -184,6 +193,7 @@ def main() -> None:
                 "windows": windows,
                 "features": columns,
                 "threads": args.threads,
+                "model_workers": args.model_workers,
                 "seed": int(config["seed"]),
                 "learning_rate": float(config["xgb_learning_rate"]),
                 "max_depth": int(config["xgb_max_depth"]),
@@ -202,7 +212,18 @@ def main() -> None:
     if destination.exists():
         if not args.resume:
             raise SystemExit(f"existing run requires --resume: {destination}")
-        verify_identity(json.loads((destination / "run.json").read_text()).get("identity"), identity)
+        saved_identity = json.loads((destination / "run.json").read_text()).get("identity")
+        if args.upgrade_resume_implementation:
+            saved = copy.deepcopy(saved_identity)
+            requested = copy.deepcopy(identity)
+            trainer = str(Path(__file__).resolve())
+            saved["hashes"].pop(trainer, None)
+            requested["hashes"].pop(trainer, None)
+            saved.pop("model_workers", None)
+            requested.pop("model_workers", None)
+            verify_identity(saved, requested)
+        else:
+            verify_identity(saved_identity, identity)
     else:
         destination.mkdir(parents=True)
     atomic_json({"status": "running", "identity": identity}, destination / "run.json")
@@ -279,7 +300,7 @@ def main() -> None:
             groups = [[code] for code in members] if args.scheme == "single" else [members]
             predictions = []
             models = []
-            for group in groups:
+            def train_group(group):
                 train = pl.concat([parts_by_code[code]["train"] for code in group])
                 validation = pl.concat([parts_by_code[code]["validation"] for code in group])
                 model, audit = fit_one(train, validation, columns, config, args.threads)
@@ -287,8 +308,7 @@ def main() -> None:
                 model_path = window_root / "models" / f"{group_id}.json"
                 model_path.parent.mkdir(parents=True, exist_ok=True)
                 model.save_model(model_path)
-                models.append(
-                    {
+                model_entry = {
                         "window": window_index,
                         "group_id": group_id,
                         "stocks": group,
@@ -299,13 +319,13 @@ def main() -> None:
                         "model_path": str(model_path.relative_to(window_root)),
                         "model_hash": digest(model_path),
                     }
-                )
+                group_predictions = []
                 for code in group:
                     test = parts_by_code[code]["test"]
                     pred = model.predict(np.asarray(test.select(columns).to_numpy(), dtype=np.float32)).astype(np.float64)
                     if not np.isfinite(pred).all():
                         raise ValueError("nonfinite next-block XGBoost prediction")
-                    predictions.append(
+                    group_predictions.append(
                         test.select(
                             "trade_date",
                             "target_trade_date",
@@ -318,6 +338,17 @@ def main() -> None:
                             pl.Series("prediction_log_rv", pred),
                         )
                     )
+                return model_entry, group_predictions
+
+            window_root.joinpath("models").mkdir(parents=True, exist_ok=True)
+            if len(groups) > 1 and args.model_workers > 1:
+                with ThreadPoolExecutor(max_workers=args.model_workers) as executor:
+                    trained = list(executor.map(train_group, groups))
+            else:
+                trained = [train_group(group) for group in groups]
+            for model_entry, group_predictions in trained:
+                models.append(model_entry)
+                predictions.extend(group_predictions)
             output = pl.concat(predictions).sort(["trade_date", "ts_code", "session", "time_block"])
             atomic_parquet(output, window_root / "predictions.parquet")
             atomic_json({"models": models}, window_root / "models.json")
@@ -363,6 +394,7 @@ def main() -> None:
         "refit": True,
         "refit_sample": "training_plus_validation_after_tree_selection",
         "threads": args.threads,
+        "model_workers": args.model_workers,
         "attempt_seconds": time.perf_counter() - started,
         "total_window_seconds": sum(row["seconds"] for row in window_audits),
         "peak_rss_bytes": max(row["peak_rss_bytes"] for row in window_audits),
