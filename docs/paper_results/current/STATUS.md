@@ -20,6 +20,7 @@
 | 60分钟LSTM Universal | 5窗、348,252条，MPS训练及独立权重恢复验收通过；QLIKE/log MSE为0.179423/0.279242 | `experiments_fixed81/model=lstm/scheme=universal/horizon=60/` |
 | 三频率次日线性比较 | Daily2Daily与10/30/60分钟Intraday2Daily的OLS/HAR共24项，同87,388键 | `reports_current/nextday_linear_all/` |
 | Figure 2日度log-RV | 81股截面均值及5/25/75/95分位数；零RV异常日显式标注并保留全范围图 | `reports_current/figure2_daily_rv/` |
+| Figure 12时段系数 | OLS Augmented三频率的五窗标准化系数；开盘首段绝对值最大 | `reports_current/figure12_nextday_ols/` |
 
 当前30分钟阶段结果中，MLP Universal的股票等权QLIKE为0.210893，OLS Augmented为0.299948。
 30分钟MLP Augmented也已验收（QLIKE 0.211596）。60分钟现有11项候选：原10项共同报告已闭环，新增LSTM Universal也已通过全量验收。LSTM Universal的QLIKE为0.179423，略优于MLP Universal的0.180090；加入LSTM后的DM/MCS尚需重算。见[60分钟结果](RESULTS_60MIN.md)。

@@ -148,7 +148,7 @@ Table 5尚缺22/48个统计损失单元：XGBoost 9项、MLP 4项、LSTM 6项及
 
 | 原论文项目 | 当前状态 | 尚需完成 |
 |---|---|---|
-| OLS Augmented逐时段系数 | 🧪 | 三频率OLS Intraday2Daily已完成；尚需统一提取、标准化并生成Figure 12 |
+| OLS Augmented逐时段系数 | ✅ | 三频率五窗`beta×sigma_x`标准化系数、PNG/SVG和CSV已完成 |
 | 收盘时段是否最重要 | ❌ | 不能仅比较系数；需MLP敏感度、时段交互、移除收盘与其他等长时段后重训 |
 | 时段消融的不确定性 | ❌ | 同测试键、同训练预算，配对DM与时间块bootstrap |
 
@@ -188,7 +188,7 @@ Table 5尚缺22/48个统计损失单元：XGBoost 9项、MLP 4项、LSTM 6项及
 | Figure 11 | Intraday2Daily概念示意 | ➖ | 非实证实验，可在写作时重绘 |
 | Table 5 | Intraday2Daily主矩阵 | 🟡 | Panel A 26/48；Panel B未做 |
 | Table 6 | SHAR/HARQ | 🟡 | Panel A 24/24完成；MCS、RU及RU-TC未闭环 |
-| Figure 12 | 次日时段系数 | ❌ | 未做 |
+| Figure 12 | 次日时段系数 | ✅ | 三频率已完成；开盘首段绝对系数最大，收盘排名3/24、2/8、2/4 |
 | Table A.1 | 共同性驱动因素 | ❌ | 未做 |
 | Table B.1 | 超参数 | 🟡 | 规格已记录，部分模型尚未生产且单seed偏离 |
 | Table B.2 | NN架构稳健性 | ❌ | 未做 |
@@ -205,6 +205,7 @@ Table 5尚缺22/48个统计损失单元：XGBoost 9项、MLP 4项、LSTM 6项及
 6. 10/30分钟MLP Universal在当前候选中最好；60分钟LSTM Universal略优于MLP，但其余LSTM和XGBoost缺失使“所有模型中最好”仍不能成立。
 7. 30分钟Intraday2Daily MLP Universal显著降低log MSE，但QLIKE改善不显著。
 8. HAR、OLS、LASSO、SHAR和HARQ没有从日内拆分获得稳定的次日预测增益；SHAR/HARQ的log MSE显著更差。
+9. Figure 12的标准化OLS系数在三频率上均以开盘首段绝对值最大，不支持原文“收盘系数最大”。
 
 ## 仍不能写入论文的结论
 
