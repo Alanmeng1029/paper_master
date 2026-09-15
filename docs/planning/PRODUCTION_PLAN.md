@@ -9,8 +9,8 @@
 3. 生产调度允许 2至3 项独立实验并行；启动前记录已测峰值，没有实测时使用保守估计，合计不得超过 16 GiB。同时只允许一个 MPS 训练。
 4. Fig. 5 和 Fig. 8 已按原文 Eq. (5)-(6) RV水平口径重算。Fig. 5 使用逐股×时段回归和股票等权；Fig. 8 使用全样本股票共同性、股票内 OOS 观测等权和组内股票等权。原 log-RV/按月优先的探索产物保留追溯，不再用于正文结论。
    阶段 B 的唯一日频 RV 基础层已建立并独立验收；日频与三个日内频率已在同 104 个月、Eq. (5)-(6) RV水平口径下完成共同性比较与六月时间块 bootstrap。
-5. 次日SHAR/HARQ四种输入共24项、日频ARIMA(1,1,1)及Intraday2Daily XGBoost九项已全量生产、独立验收并形成报告；作者无对应脚本，均按各自来源标注为论文补充实现。继续完成次日MLP/LSTM、解释性及扩展实验。RU单独计算验收；无bid/ask不填RU-TC。
-   阶段 C 的 Daily2Daily 和 10/30/60分钟 Intraday2Daily 同标签输入已验收，OLS/HAR 三方案共24项已全量完成并形成三频率线性尾部审计报告。后续补10/60分钟MLP；OLS/HAR 的严重 QLIKE 尾部不作事后截尾或删行处理。
+5. 次日SHAR/HARQ四种输入共24项、日频ARIMA(1,1,1)，以及Daily2Daily/Intraday2Daily的MLP、LSTM、XGBoost共24项已全量生产并独立验收。作者无对应脚本的模型均按各自来源标注为论文补充实现。Table 5的45项已定义候选已完成全表统计、DM、MCS和无交易成本RU；下一步推进Table 3缺口、解释性及扩展实验。无bid/ask不填RU-TC。
+   阶段 C 的 Daily2Daily 和 10/30/60分钟 Intraday2Daily 同标签输入已验收，OLS/HAR 三方案共24项已全量完成并形成三频率线性尾部审计报告。OLS/HAR 的严重 QLIKE 尾部不作事后截尾或删行处理。
 6. 60分钟下一block的LSTM Universal与Augmented各五窗均已全量验收；Augmented的QLIKE/log MSE为0.177562/0.279026，略优于Universal的0.179423/0.279242。
 7. 每轮完成后另建日期/版本结果快照，更新台账，保留数据与脚本指纹；不静默覆盖论文已引用数值。
 

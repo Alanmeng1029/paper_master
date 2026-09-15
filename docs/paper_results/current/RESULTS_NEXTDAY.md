@@ -1,6 +1,6 @@
 # 固定81：次日全天波动预测首轮结果
 
-Daily2Daily 与三种 Intraday2Daily 使用完全一致的 87,388 个预测键和次日全天 RV 标签。Daily2Daily/30分钟首轮20项核心候选、10/60分钟新增12项HAR/OLS、24项SHAR/HARQ和1项日频ARIMA候选均通过输入指纹、日频零值掩码、跨日 embargo、模型恢复和预测复算验收。
+Daily2Daily 与三种 Intraday2Daily 使用完全一致的 87,388 个预测键和次日全天 RV 标签。Daily2Daily/30分钟首轮20项核心候选、10/60分钟新增12项HAR/OLS、24项SHAR/HARQ、1项日频ARIMA，以及24项MLP/LSTM/XGBoost非线性候选均通过输入指纹、日频零值掩码、跨日 embargo、模型恢复和预测复算验收。
 
 | 任务 | 模型 | 方案 | 股票等权QLIKE | 股票等权log MSE |
 |---|---|---|---:|---:|
@@ -57,4 +57,25 @@ SHAR/HARQ使用原文式(25)至(28)：半方差经与RV一致的前向填充、�
 
 所有18组“日内输入减日频输入”比较都显示日频方案QLIKE更低。DM检验因极端尾部而未达到5%显著性，但五日时间块bootstrap区间全部位于“日频更好”一侧。当前A股结果不支持原论文“日内SHAR/HARQ普遍改善次日预测”的结论。完整汇总与配对检验位于`artifacts/research_v3_author/reports_current/nextday_robustness/`。
 
-次日XGBoost九项已完成，且每个频率均为Universal优于Augmented、Augmented优于Single。Universal的QLIKE/log MSE分别为10分钟0.114449/0.187657、30分钟0.113750/0.188130、60分钟0.113906/0.189178。Universal相对Single在两种损失上均显著改善；相对Augmented的log MSE改善也均显著，QLIKE仅30分钟达到5%显著。完整报告位于`reports_current/nextday_xgboost/`。次日LSTM和10/60分钟MLP尚未完成，因此本表仍不是最终模型排名。
+Daily2Daily与Intraday2Daily XGBoost共12项已完成，且每种输入均为Universal优于Augmented、Augmented优于Single。Universal的日频QLIKE/log MSE为0.114744/0.194356，10、30、60分钟日内输入分别为0.114449/0.187657、0.113750/0.188130、0.113906/0.189178。九组日内相对日频的log MSE改善均通过DM检验；QLIKE改善在Single和Augmented显著，在Universal仅有方向改善。完整报告位于`reports_current/nextday_xgboost/`。
+
+## 非线性模型完整比较
+
+MLP、LSTM和XGBoost的Universal/Augmented在Daily2Daily及三种Intraday2Daily上共24项均已完成，且完全共享87,388个预测键。每个任务的最低损失如下：
+
+| 输入 | 最低QLIKE | 最低log MSE |
+|---|---|---|
+| Daily2Daily | LSTM Augmented 0.110451 | LSTM Augmented 0.186694 |
+| 10m Intraday2Daily | LSTM Augmented 0.111124 | LSTM Universal 0.184735 |
+| 30m Intraday2Daily | LSTM Augmented 0.109556 | LSTM Universal 0.181975 |
+| 60m Intraday2Daily | LSTM Augmented 0.108330 | LSTM Augmented 0.182053 |
+
+LSTM在八组“同任务、同方案”的比较中，QLIKE和log MSE都低于MLP。DM检验中，log MSE有七组达到5%显著性，唯一例外是10分钟Universal；QLIKE仅10/30/60分钟Augmented三组显著。因此可以写为LSTM在次日任务上具有一致方向优势，但QLIKE证据集中在市场增强方案，不能写成所有单元均显著。
+
+同模型的日内输入与Daily2Daily比较显示：LSTM Universal在10/30/60分钟的log MSE改善均显著，Augmented在30/60分钟显著、10分钟仅方向改善。QLIKE方面，Universal在30/60分钟显著改善，Augmented仅60分钟显著，10分钟Augmented甚至轻微变差但不显著。这支持“日内信息能够改善次日预测”的条件性版本，并不支持所有频率和方案普遍改善。
+
+按每个任务六个非线性候选计算的5% MCS中，日频保留LSTM Augmented和MLP Augmented；10/30分钟保留四个神经网络候选并排除两项XGBoost；60分钟保留LSTM Augmented及两项MLP。MCS会随线性候选加入而变化。完整汇总、两两DM、日内对日频DM和分任务MCS位于`artifacts/research_v3_author/reports_current/nextday_nonlinear/`。
+
+Table 5每个频率15项已定义候选的完整共同样本排名、两两DM和MCS也已生成，位于`artifacts/research_v3_author/reports_current/intraday2daily_full/`。三项Augmented LASSO按预注册边界留空。由于若干线性候选存在巨大的高方差QLIKE尾部，完整MCS保留了许多平均损失明显较差的模型；MCS纳入不能解释为模型获胜，正文应同时报告均值、中位数和P90。
+
+同一报告已按原文Eq. (21)、SR=0.4、γ=2计算无交易成本RU，并由独立脚本复算45项结果；完美预测的实现锚点为4%。10/30/60分钟最高RU均来自LSTM Augmented，分别为3.75328%、3.75682%和3.76038%，与三个频率的最低QLIKE模型一致。RU-TC因缺少bid/ask数据未构造。

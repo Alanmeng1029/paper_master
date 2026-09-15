@@ -19,7 +19,9 @@
 | 次日稳健性模型 | SHAR/HARQ四种输入×三方案共24项；日频ARIMA(1,1,1) Single；全量独立验收 | `reports_current/nextday_robustness/` |
 | 60分钟LSTM Universal/Augmented | 各5窗、各348,252条，MPS训练及独立权重恢复验收通过；Augmented的QLIKE/log MSE最低，为0.177562/0.279026 | `experiments_fixed81/model=lstm/` |
 | 三频率次日线性比较 | Daily2Daily与10/30/60分钟Intraday2Daily的OLS/HAR共24项，同87,388键 | `reports_current/nextday_linear_all/` |
-| 三频率次日XGBoost | Intraday2Daily三频率×三方案共9项，同87,388键；全部独立验收 | `reports_current/nextday_xgboost/` |
+| 次日XGBoost | Daily2Daily与Intraday2Daily三频率×三方案共12项，同87,388键；全部独立验收 | `reports_current/nextday_xgboost/` |
+| 次日非线性模型 | MLP、LSTM、XGBoost的Universal/Augmented共24项全部完成；两两DM与分任务MCS已生成 | `reports_current/nextday_nonlinear/` |
+| Intraday2Daily完整面板 | 三频率各15项已定义候选，共45项；完整排名、两两DM、MCS和无交易成本RU已独立验收 | `reports_current/intraday2daily_full/` |
 | Figure 2日度log-RV | 81股截面均值及5/25/75/95分位数；零RV异常日显式标注并保留全范围图 | `reports_current/figure2_daily_rv/` |
 | Figure 12时段系数 | OLS Augmented三频率的五窗标准化系数；开盘首段绝对值最大 | `reports_current/figure12_nextday_ols/` |
 
@@ -33,6 +35,10 @@ Fig. 5 证据不支持“收盘共同性最高”：10分钟收盘时段排 24/2
 在同一组 104 个月上，日频共同性均值/月度标准差为 0.2428/0.1502，10、30、60分钟分别为 0.4475/0.0678、0.5188/0.0683、0.5290/0.0701。三个“日内减日频”均值差的六月时间块 bootstrap 95% 区间均不含 0，因此支持原文“日内共同性更强、更稳定”。
 
 Daily2Daily 与 30 分钟 Intraday2Daily 已建立完全一致的 87,388 个次日全天 RV 预测键。OLS/HAR 三方案、LASSO Single/Universal 和 MLP Universal/Augmented 共20项均已独立验收。Daily2Daily MLP Universal/Augmented QLIKE 为 0.11404/0.11720，30分钟 Intraday2Daily 为 0.11366/0.11485；日内方案方向上略优，但 DM p 值为 0.8588/0.6014，时间块 bootstrap 区间跨 0，尚不支持显著改善。30分钟 OLS/HAR/LASSO 的巨大尾部与日内零 RV 及线性外推有关。见[次日预测结果](RESULTS_NEXTDAY.md)。
+
+次日LSTM八项均已完成。四种输入的最低QLIKE都来自LSTM Augmented：Daily2Daily、10、30、60分钟分别为0.110451、0.111124、0.109556、0.108330；最低log MSE分别为0.186694、0.184735、0.181975、0.182053。LSTM相对同方案MLP的八组损失均方向改善，log MSE有七组DM显著。三种日内Universal相对Daily2Daily的log MSE均显著改善，Augmented在30/60分钟显著。
+
+Table 5的45项无交易成本RU已按Eq. (21)、SR=0.4、γ=2独立复算通过。10/30/60分钟最高RU均为LSTM Augmented，分别为3.75328%、3.75682%和3.76038%。
 
 次日SHAR/HARQ的日频及10/30/60分钟输入已全部完成。传统日频HARQ Single QLIKE为0.127705；三种日内HARQ最佳QLIKE分别为1.509435、7.054807和6.034042，SHAR日内结果更差。18组配对比较均为日频QLIKE更低，当前不支持原文的SHAR/HARQ日内改善结论。日频ARIMA(1,1,1)的405次拟合全部收敛，但QLIKE为8.027744，存在极端低预测尾部。
 
@@ -49,7 +55,7 @@ Daily2Daily 与 30 分钟 Intraday2Daily 已建立完全一致的 87,388 个次�
 2. 60分钟原十项候选及两项LSTM均已闭环，共12项，待重算DM/MCS；
 3. 10分钟十项候选与共同报告已完成，阶段 A 闭环；
 4. 每个频率完成后生成共同样本报告；
-5. 次日 LASSO、XGBoost、SARIMA、SHAR/HARQ及三频率HAR/OLS已完成；继续补MLP和LSTM。
+5. 次日 LASSO、MLP、LSTM、XGBoost、SARIMA、SHAR/HARQ及三频率HAR/OLS已完成；Table 5全候选统计和RU已完成，下一步补Table 3的10/30分钟LSTM与下一block XGBoost。
 
 ## 当前限制
 
