@@ -21,7 +21,7 @@
 | Table 3 Panel A：下一block/日频主模型 | 68 | 61 | 89.7% | 10分钟13项；30分钟16项；60分钟16项；日频16项 |
 | Table 3 Panel B：RU | 68 | 61 | 89.7% | 已完成单元均按Eq. (21)复算并独立验收 |
 | Table 4 Panel A：未见股票迁移 | 44 | 0 | 0% | 已有60分钟16股扩展pilot，但模型不全、频率不全且固定81市场序列仍沿用主线口径 |
-| Table 4 Panel B：RU | 44 | 0 | 0% | 依赖迁移预测 |
+| Table 4 Panel B：RU | 44 | 0 | 0% | 60分钟16股8候选pilot的RU已完成；正式四频率44单元仍未闭合 |
 | Table 5 Panel A：Intraday2Daily主模型 | 48 | 45 | 93.8% | 仅三个无可核验入口的Augmented LASSO单元留空 |
 | Table 5 Panel B：RU | 48 | 45 | 93.8% | 45个已定义单元完成；三项Augmented LASSO随Panel A留空 |
 | Table 6 Panel A：SHAR/HARQ稳健性 | 24 | 24 | 100% | 日频和10/30/60分钟、三方案全部完成 |
@@ -104,14 +104,14 @@ Table 3仍有以下面板缺口：
 | 固定81外训练/测试股票名单 | 🟡 | 已仅按2021--2023信息冻结16只2021年上市股票，规模与原文Table 4一致，但不是原文美股名单 |
 | 无泄漏预处理 | 🟡 | 已补每个测试窗之前历史估计的留出股RV/收益率截尾；固定81市场RV仍保留冻结checkpoint对应的回顾式口径 |
 | OLS Unseen基准 | 🟡 | 16只股票、三个后期窗口的60分钟结果已生产 |
-| Universal/Augmented迁移 | 🟡 | 60分钟MLP/LSTM四项已直接复用checkpoint，未重训pooled模型 |
-| MSE/QLIKE、MCS | 🟡 | 16股pilot已完成QLIKE、log MSE、DM、块bootstrap、中位数与leave-one-stock-out诊断；正式MCS尚未做 |
-| RU | ❌ | 依赖上述预测 |
+| Universal/Augmented迁移 | 🟡 | 60分钟已冻结OLS U/A、LASSO U、MLP U/A和LSTM U/A；连同OLS Unseen共8项，无pooled模型重训 |
+| MSE/QLIKE、MCS | 🟡 | 16股60分钟已完成QLIKE、log MSE、DM、块bootstrap、中位数、leave-one-stock-out和当前8候选的5% QLIKE MCS |
+| RU | 🟡 | 当前8候选的Eq. (21)无交易成本RU已完成；LSTM Augmented为3.6473% |
 | RU-TC | ⛔ | 缺bid/ask |
 
 仓库中的旧V2哈希留出及`run_unseen_stock_e3.py`不满足当前“训练81只、池外真实未见股票、严格无泄漏预处理”的定义，不能计入Table 4。
 
-当前16股扩展pilot位于`table4_unseen_2021_expanded_60m/`。因果留出股截尾口径下，LSTM Augmented、LSTM Universal、MLP Universal、MLP Augmented和OLS Unseen的股票等权QLIKE分别为0.154747、0.156413、0.159788、0.160385和0.506665。LSTM Augmented在15/16只股票胜出；其相对OLS的日度配对差为-0.344926，DM p=0.0342。OLS均值受`001203.SZ`的极端QLIKE 4.937影响，剔除该股后仍为0.211308，高于LSTM Augmented的0.154149。因频率和模型尚未齐全、市场RV口径仍不是全流程严格PIT，仍不计入正式44单元完成度。
+当前16股扩展pilot位于`table4_unseen_2021_expanded_60m/`。因果留出股截尾口径下，8个可核验候选中LSTM Augmented的股票等权QLIKE最低（0.154747）且RU最高（3.6473%）；LSTM Universal、MLP Universal、MLP Augmented、OLS Augmented、OLS Unseen、OLS Universal和LASSO Universal的QLIKE依次为0.156413、0.159788、0.160385、0.262572、0.506665、1.403423和2.130590。LSTM Augmented在15/16股胜过OLS Unseen；日度配对差-0.366455，DM p=0.0352。OLS/LASSO Universal的高QLIKE由少数严重低估尾部驱动，须与中位数和LOO诊断同时报告。全部591,664条预测、线性模型係数应用、RU和MCS已独立复算通过。因频率和原文模型尚未齐全、市场RV口径仍不是全流程严格PIT，仍不计入正式44单元完成度。
 
 ## Table 5：Intraday2Daily主模型
 
@@ -160,9 +160,9 @@ Table 5现已完成45/48个统计损失单元。XGBoost九项、MLP六项和LSTM
 | 原论文项目 | 当前状态 | 说明 |
 |---|---|---|
 | MSE与QLIKE公式 | ✅ | 股票内OOS均值后股票等权；当前报告两者均保留 |
-| Appendix C / Table C.1 DM | 🟡 | 三个下一block冻结频率、Table 5每频率15项已定义候选和Table 6均已完成；Table 4未做 |
-| MCS | 🟡 | 三个下一block冻结候选、四个次日非线性任务、Table 5及Table 6均完成；Table 4未做 |
-| 无交易成本RU | 🟡 | Table 3的61项、Table 5的45项和Table 6的24项均完成并独立复算；Table 4未做 |
+| Appendix C / Table C.1 DM | 🟡 | 三个下一block冻结频率、Table 5每频率15项、Table 6及Table 4的60分钟8候选均已完成 |
+| MCS | 🟡 | 三个下一block冻结候选、四个次日非线性任务、Table 5、Table 6及Table 4的60分钟8候选已完成 |
+| 无交易成本RU | 🟡 | Table 3的61项、Table 5的45项、Table 6的24项及Table 4的60分钟8候选均完成并独立复算 |
 | RU-TC | ⛔ | 无bid/ask，不能构造原文90日中位价差 |
 | Appendix B.1超参数表 | 🟡 | 参数与来源已审计；MLP采用作者128/32实现，LSTM按论文128/64；XGBoost的Daily2Daily与Intraday2Daily十二项已生产，下一block仍缺 |
 | 10种子神经网络集成 | ❌ | 当前固定单seed42，有意偏离；若不补，须作为限制而非完整复现 |
@@ -187,7 +187,7 @@ Table 5现已完成45/48个统计损失单元。XGBoost九项、MLP六项和LSTM
 | Figure 8 | 共同性五分位 | ✅ | 日频与三个日内面板均完成 |
 | Figure 9 | 敏感度 | ✅ | 60分钟Augmented OLS/MLP/LSTM五窗，使用现有权重 |
 | Figure 10 | 交互 | ✅ | OLS/MLP/LSTM部分依赖与差分中的差分完成 |
-| Table 4 | 未见股票 | 🧪 | 60分钟16股MLP/LSTM/OLS扩展pilot完成，完整模型与四频率未做 |
+| Table 4 | 未见股票 | 🧪 | 60分钟16股8候选扩展pilot的损失、DM/MCS和RU完成，完整模型与四频率未做 |
 | Figure 11 | Intraday2Daily概念示意 | ➖ | 非实证实验，可在写作时重绘 |
 | Table 5 | Intraday2Daily主矩阵 | 🟡 | Panel A与无交易成本RU均为45/48；三项Augmented LASSO留空；RU-TC不可得 |
 | Table 6 | SHAR/HARQ | 🟡 | Panel A、MCS和无交易成本RU均完成；RU-TC因缺bid/ask不可得 |
@@ -217,7 +217,7 @@ Table 5现已完成45/48个统计损失单元。XGBoost九项、MLP六项和LSTM
 2. 当前LSTM领先是否能推广到未测试的模型、其它股票池或其它市场。
 3. 存在可推广到未见股票的universal volatility mechanism。
 4. 开盘优于收盘的结果能否推广到10/30分钟、MLP或其它市场；当前结论限定于60分钟LSTM消融。
-5. Table 4中模型改善是否带来更高RU，以及任何扣除交易成本后的RU-TC结论。
+5. Table 4完整四频率中模型改善是否都带来更高RU，以及任何扣除交易成本后的RU-TC结论；当前仅60分钟8候选支持该方向。
 6. 情绪、市场不确定性或消费者信心驱动A股共同性。
 7. 神经网络优势来自特定非线性交互，而不是过拟合。
 

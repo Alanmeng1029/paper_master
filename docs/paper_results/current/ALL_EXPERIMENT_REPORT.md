@@ -204,7 +204,7 @@ Figure 9在不重训的前提下读取60分钟Intraday2Daily Augmented的五窗O
 
 Figure 10固定其他变量为训练均值，在市场收盘60分钟RV的10/50/90分位下改变个股收盘RV。OLS的差分中的差分为0；LSTM与MLP的绝对交互强度平均分别仅为训练目标标准差的0.74%和5.73%。因此当前只能说MLP存在小幅局部非线性，LSTM交互很弱；不能把神经网络优势归因于强而稳定的个股×市场交互。
 
-Table 4已扩展到16只固定81池外、2021年上市股票；选股只使用2021--2023年信息，冻结现有MLP/LSTM checkpoint，在2024-04-10至2026-08-28直接迁移。每个测试窗前历史单独估计留出股RV/收益率截尾的因果口径下，LSTM Augmented、LSTM Universal、MLP Universal、MLP Augmented和OLS Unseen的股票等权QLIKE为0.154747、0.156413、0.159788、0.160385和0.506665。LSTM Augmented在15/16只股票上优于OLS Unseen，日度配对差-0.344926，DM p=0.0342，5日块bootstrap区间[-0.678930, -0.101115]。OLS均值受`001203.SZ`的QLIKE 4.937影响；去掉该股后OLS仍为0.211308，高于LSTM Augmented的0.154149。因果与回顾式截尾的LSTM Augmented QLIKE仅相差-0.000587，说明留出股截尾不驱动结论。但固定81市场RV仍保留冻结checkpoint对应的回顾式口径，且模型和四频率未齐，因此这仍是扩展pilot，不计入正式44单元完成度。
+Table 4已扩展到16只固定81池外、2021年上市股票；选股只使用2021--2023年信息，冻结已有pooled模型，在2024-04-10至2026-08-28直接迁移。每个测试窗前历史单独估计留出股RV/收益率截尾的因果口径下，8个可核验候选中LSTM Augmented的股票等权QLIKE最低（0.154747）且RU最高（3.6473%）；LSTM Universal、MLP Universal、MLP Augmented、OLS Augmented、OLS Unseen、OLS Universal和LASSO Universal的QLIKE分别为0.156413、0.159788、0.160385、0.262572、0.506665、1.403423和2.130590。LSTM Augmented在15/16只股优于OLS Unseen，日度配对差-0.366455，DM p=0.0352，5日块bootstrap区间[-0.725326, -0.105711]。OLS/LASSO Universal的均值受少数严重低估尾部影响，须与股票中位数和LOO诊断同时解释。因果与回顾式截尾的LSTM Augmented QLIKE仅相差-0.000587，说明留出股截尾不驱动结论。当前8候选的QLIKE MCS与无交易成本RU均已完成，全部591,664条预测已独立复算通过。但固定81市场RV仍保留冻结checkpoint对应的回顾式口径，且频率与原文模型未齐，因此这仍是扩展pilot，不计入正式44单元完成度。
 
 ![Figure 9 模型输入敏感度](../../../artifacts/research_v3_author/reports_current/figures9_10/figure_9_model_sensitivity.png)
 

@@ -22,7 +22,7 @@ PROJECT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT / "src"))
 
 from intraday_volatility.author_protocol import author_transform
-from intraday_volatility.evaluation import block_bootstrap_ci, dm_test
+from intraday_volatility.evaluation import block_bootstrap_ci, dm_test, model_confidence_set
 from intraday_volatility.io import atomic_json, atomic_parquet
 
 import pilot_table4_unseen_2021 as pilot
@@ -35,7 +35,10 @@ FEATURE_BINARY = PROJECT / "rust/target/release/intraday-vol-features-v3-rust"
 OBSERVATION_BINARY = PROJECT / "rust/target/release/intraday-vol-observations-v3-rust"
 SCHEMES = ("universal", "augmented")
 VARIANTS = ("retrospective", "causal_heldout")
-MODELS = ("mlp_universal", "mlp_augmented", "lstm_universal", "lstm_augmented", "ols_unseen")
+MODELS = (
+    "ols_unseen", "ols_universal", "ols_augmented", "lasso_universal",
+    "mlp_universal", "mlp_augmented", "lstm_universal", "lstm_augmented",
+)
 
 
 def isolated_neural_prediction(
@@ -73,6 +76,58 @@ def isolated_neural_prediction(
         pl.Series("prediction_log_rv", prediction),
         pl.lit(f"{model_name}_{scheme}").alias("model"),
     ).select(pilot.KEYS + ["target_log_rv", "prediction_log_rv", "model"])
+
+
+def pooled_ols_prediction(frame: pl.DataFrame, scheme: str, window: int) -> pl.DataFrame:
+    model_path = ROOT / (
+        f"experiments_fixed81_zero_filtered/horizon=60/model=ols/scheme={scheme}/models.json"
+    )
+    entries = json.loads(model_path.read_text())
+    entry = next(item for item in entries if int(item["window"]) == window)
+    columns = entry["features"]
+    expected_width = 160 if scheme == "augmented" else 80
+    if columns != [f"f_{index:04}" for index in range(expected_width)]:
+        raise RuntimeError(f"unexpected OLS feature order: {model_path}")
+    beta = np.asarray(entry["beta"], dtype=float)
+    values = frame.select(columns).to_numpy()
+    prediction = np.column_stack([np.ones(frame.height), values]) @ beta
+    return frame.select(pilot.KEYS[:-1] + ["target_log_rv"]).with_columns(
+        pl.lit(window).alias("window"),
+        pl.Series("prediction_log_rv", prediction),
+        pl.lit(f"ols_{scheme}").alias("model"),
+    ).select(pilot.KEYS + ["target_log_rv", "prediction_log_rv", "model"])
+
+
+def pooled_lasso_prediction(frame: pl.DataFrame, neural_window: int) -> pl.DataFrame:
+    run = ROOT / "experiments_fixed81_zero_filtered/horizon=60/model=lasso/scheme=universal"
+    columns = [f"f_{index:04}" for index in range(160)]
+    records = []
+    assigned = 0
+    for lasso_window in range(19):
+        fixed_predictions = pl.read_parquet(
+            run / f"window={lasso_window}/predictions.parquet", columns=["trade_date"]
+        )
+        left = fixed_predictions["trade_date"].min()
+        right = fixed_predictions["trade_date"].max()
+        current = frame.filter(pl.col("trade_date").is_between(left, right))
+        if current.is_empty():
+            continue
+        entry = json.loads((run / f"window={lasso_window}/models.json").read_text())["models"][0]
+        coefficient = np.asarray(entry["coef"], dtype=float)
+        if coefficient.shape != (160,):
+            raise RuntimeError(f"unexpected LASSO coefficient width in window {lasso_window}")
+        prediction = current.select(columns).to_numpy() @ coefficient + float(entry["intercept"])
+        records.append(
+            current.select(pilot.KEYS[:-1] + ["target_log_rv"]).with_columns(
+                pl.lit(neural_window).alias("window"),
+                pl.Series("prediction_log_rv", prediction),
+                pl.lit("lasso_universal").alias("model"),
+            ).select(pilot.KEYS + ["target_log_rv", "prediction_log_rv", "model"])
+        )
+        assigned += current.height
+    if assigned != frame.height:
+        raise RuntimeError(f"LASSO cadence assigned {assigned}/{frame.height} unseen rows")
+    return pl.concat(records).sort(pilot.KEYS)
 
 
 def calendar_dates() -> list:
@@ -191,6 +246,27 @@ def build_feature(observation: Path, preprocessing: str, window: int, scheme: st
     return destination
 
 
+def build_lasso_feature(observation: Path, preprocessing: str, window: int, code: str) -> Path:
+    feature_window = "2" if preprocessing == "retrospective" else str(window)
+    destination = OUTPUT / (
+        f"features_lasso/preprocessing={preprocessing}/window={feature_window}/"
+        f"stock={code}/rows.parquet"
+    )
+    if destination.exists():
+        return destination
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        [
+            str(FEATURE_BINARY), "--input", str(observation), "--market-input", str(MARKET),
+            "--output", str(destination), "--horizon", "60", "--model", "lasso",
+            "--scheme", "universal", "--zero-policy", "origin-and-target",
+        ],
+        check=True,
+        capture_output=True,
+    )
+    return destination
+
+
 def test_slice(frame: pl.DataFrame, window: int, windows: list, dates: list) -> pl.DataFrame:
     _, end, finish = windows[window]
     condition = pl.col("sample_eligible") & (pl.col("trade_date") >= dates[end])
@@ -211,6 +287,7 @@ def evaluate_variant(
         print(f"[{preprocessing}] window={window}: preparing features", flush=True)
         split_start = dates[windows[window][1]]
         feature_frames: dict[str, list[pl.DataFrame]] = {scheme: [] for scheme in SCHEMES}
+        lasso_frames = []
         for code in selected["ts_code"].to_list():
             if preprocessing == "retrospective":
                 observation = retrospective_root / f"stock={code}/observations.parquet"
@@ -219,11 +296,18 @@ def evaluate_variant(
             for scheme in SCHEMES:
                 path = build_feature(observation, preprocessing, window, scheme, code)
                 feature_frames[scheme].append(pl.read_parquet(path))
+            lasso_frames.append(
+                pl.read_parquet(build_lasso_feature(observation, preprocessing, window, code))
+            )
         combined = {scheme: pl.concat(feature_frames[scheme]) for scheme in SCHEMES}
+        combined_lasso = pl.concat(lasso_frames)
         tests = {scheme: test_slice(combined[scheme], window, windows, dates) for scheme in SCHEMES}
+        test_lasso = test_slice(combined_lasso, window, windows, dates)
         expected = tests["universal"].select(pilot.KEYS[:-1] + ["target_log_rv"])
         if not expected.equals(tests["augmented"].select(expected.columns)):
             raise RuntimeError(f"{preprocessing} window {window}: universal/augmented samples differ")
+        if not expected.equals(test_lasso.select(expected.columns)):
+            raise RuntimeError(f"{preprocessing} window {window}: MLP/LASSO samples differ")
         part_root = OUTPUT / f"prediction_parts/preprocessing={preprocessing}/window={window}"
         part_root.mkdir(parents=True, exist_ok=True)
         ols_path = part_root / "model=ols_unseen.parquet"
@@ -236,6 +320,26 @@ def evaluate_variant(
                 combined["universal"], tests["universal"], window
             )
             atomic_parquet(prediction, ols_path)
+            predictions.append(prediction)
+        for scheme in SCHEMES:
+            model = f"ols_{scheme}"
+            part_path = part_root / f"model={model}.parquet"
+            if part_path.exists():
+                print(f"[{preprocessing}] window={window}: reusing {model}", flush=True)
+                predictions.append(pl.read_parquet(part_path))
+            else:
+                print(f"[{preprocessing}] window={window}: running {model}", flush=True)
+                prediction = pooled_ols_prediction(tests[scheme], scheme, window)
+                atomic_parquet(prediction, part_path)
+                predictions.append(prediction)
+        lasso_path = part_root / "model=lasso_universal.parquet"
+        if lasso_path.exists():
+            print(f"[{preprocessing}] window={window}: reusing lasso_universal", flush=True)
+            predictions.append(pl.read_parquet(lasso_path))
+        else:
+            print(f"[{preprocessing}] window={window}: running lasso_universal", flush=True)
+            prediction = pooled_lasso_prediction(test_lasso, window)
+            atomic_parquet(prediction, lasso_path)
             predictions.append(prediction)
         for model_name in ("mlp", "lstm"):
             for scheme in SCHEMES:
@@ -264,17 +368,26 @@ def evaluate_variant(
 
 
 def add_losses(frame: pl.DataFrame) -> pl.DataFrame:
-    return frame.with_columns(
+    result = frame.with_columns(
         (pl.col("target_log_rv") - pl.col("prediction_log_rv")).alias("error")
     ).with_columns(
         pl.col("error").pow(2).alias("log_mse"),
         (pl.col("error").exp() - pl.col("error") - 1).alias("qlike"),
+        (
+            100.0 * (0.4**2 / 2.0 * (pl.col("error") / 2.0).exp()
+                     - 0.4**2 / (2.0 * 2.0) * pl.col("error").exp())
+        ).alias("ru_percent"),
     )
+    if not all(result[column].is_finite().all() for column in ("log_mse", "qlike", "ru_percent")):
+        raise RuntimeError("nonfinite loss or realized utility")
+    return result
 
 
-def paired_tests(result: pl.DataFrame) -> list[dict]:
+def paired_tests(result: pl.DataFrame) -> tuple[list[dict], pl.DataFrame]:
     daily = (
-        result.group_by("preprocessing", "trade_date", "model")
+        result.group_by("preprocessing", "trade_date", "model", "ts_code")
+        .agg(pl.col("qlike", "log_mse").mean())
+        .group_by("preprocessing", "trade_date", "model")
         .agg(pl.col("qlike", "log_mse").mean())
         .sort("trade_date")
     )
@@ -286,7 +399,7 @@ def paired_tests(result: pl.DataFrame) -> list[dict]:
             wide = subset.select("trade_date", "model", metric).pivot(
                 on="model", index="trade_date", values=metric
             )
-            for model in MODELS[:-1]:
+            for model in (name for name in MODELS if name != "ols_unseen"):
                 difference = wide[model].to_numpy() - wide["ols_unseen"].to_numpy()
                 tests.append(
                     {
@@ -302,7 +415,25 @@ def paired_tests(result: pl.DataFrame) -> list[dict]:
                         ),
                     }
                 )
-    return tests
+    return tests, daily
+
+
+def mcs_results(daily: pl.DataFrame) -> dict[str, dict]:
+    results = {}
+    for preprocessing in VARIANTS:
+        wide = (
+            daily.filter(pl.col("preprocessing") == preprocessing)
+            .select("trade_date", "model", "qlike")
+            .pivot(on="model", index="trade_date", values="qlike")
+            .sort("trade_date")
+        )
+        if any(name not in wide.columns for name in MODELS):
+            raise RuntimeError(f"missing MCS candidate under {preprocessing}")
+        results[preprocessing] = model_confidence_set(
+            wide.select(MODELS).to_numpy(), list(MODELS),
+            size=0.05, reps=5000, block_size=5, seed=42,
+        )
+    return results
 
 
 def robustness_comparison(result: pl.DataFrame) -> pl.DataFrame:
@@ -358,11 +489,12 @@ def report(
     stock_robustness: pl.DataFrame,
     per_stock: pl.DataFrame,
     tests: list[dict],
+    mcs: dict[str, dict],
     selected: pl.DataFrame,
 ) -> None:
     summary_rows = "\n".join(
         f"| {row['preprocessing']} | {row['model']} | {row['stock_equal_qlike']:.6f} | "
-        f"{row['stock_equal_log_mse']:.6f} | {row['stocks']} |"
+        f"{row['stock_equal_log_mse']:.6f} | {row['stock_equal_ru_percent']:.6f} | {row['stocks']} |"
         for row in summary.to_dicts()
     )
     robustness_rows = "\n".join(
@@ -412,15 +544,25 @@ def report(
         "## 设计\n\n"
         "股票选择只使用2021--2023年信息：固定81之外、2021年上市、截至2026-08-28仍有数据、"
         "至少600个完整交易日且覆盖率不低于95%，再按2021--2023年成交额排序取前16只。"
-        "固定81 pooled MLP/LSTM checkpoint完全冻结；测试为滚动窗2--4（始于2024-04-10）。"
+        "固定81 pooled OLS/LASSO系数与MLP/LSTM checkpoint完全冻结；测试为滚动窗2--4"
+        "（始于2024-04-10）。"
         "OLS Unseen按股票、按测试窗只用该窗之前的自身历史估计。\n\n"
         "两种预处理口径：`retrospective`复现作者兼容的全样本截尾；`causal_heldout`只用每个"
         "测试窗之前的未见股票历史估计该股票RV和收益率截尾边界。后者仍保留冻结checkpoint"
         "所对应的固定81市场RV口径，因此是“未见股票自身预处理”的因果稳健性检验，不是全流程"
         "严格PIT重训。\n\n"
         "## 股票等权结果\n\n"
-        "| 预处理 | 模型 | QLIKE | log MSE | 股票数 |\n|---|---|---:|---:|---:|\n"
+        "| 预处理 | 模型 | QLIKE | log MSE | RU (%) | 股票数 |\n"
+        "|---|---|---:|---:|---:|---:|\n"
         + summary_rows
+        + "\n\nRU按论文Eq. (21)、SR=0.4、风险厌恶系数2计算，无交易成本；完美预测锚点为4%。"
+        "\n\n## 5% QLIKE MCS\n\n"
+        + "\n".join(
+            f"- `{preprocessing}`保留：{', '.join(mcs[preprocessing]['included'])}。"
+            for preprocessing in VARIANTS
+        )
+        + "\n\nMCS采用股票内日均后股票等权的日度QLIKE、5日循环块、5000次、seed 42；"
+        "只对当前8个可核验候选成立。\n"
         + "\n\n## 因果截尾相对回顾式截尾的变化\n\n"
         "正的损失变化表示因果截尾下损失更高。\n\n"
         "| 模型 | 预测绝对变化均值 | QLIKE变化 | log MSE变化 |\n|---|---:|---:|---:|\n"
@@ -441,8 +583,9 @@ def report(
         "|---:|---|---|---:|---:|---:|\n"
         + stock_rows
         + "\n\n## 结论边界\n\n"
-        "这是60分钟版本的Table 4扩展验证，股票数已达到论文Table 4的16只规模，但不是论文原始"
-        "16只股票，也尚未覆盖10/30/65分钟和日频。因此可用于检验现有模型的跨股票迁移性，"
+        "这是60分钟版本的Table 4扩展验证，包含当前8个可核验候选，股票数已达到论文Table 4"
+        "的16只规模，但不是论文原始16只股票，也尚未覆盖10/30/65分钟和日频；Augmented LASSO"
+        "无可核验入口，XGBoost按当前研究决定不纳入。因此可用于检验现有模型的跨股票迁移性，"
         "不能直接宣称完整复现论文Table 4。\n",
         encoding="utf-8",
     )
@@ -462,25 +605,38 @@ def main() -> None:
     result = add_losses(pl.concat(results)).sort(["preprocessing", "model", *pilot.KEYS])
     atomic_parquet(result, OUTPUT / "predictions.parquet")
     per_stock = result.group_by("preprocessing", "model", "ts_code").agg(
-        pl.col("qlike", "log_mse").mean()
+        pl.col("qlike", "log_mse", "ru_percent").mean()
     ).sort(["preprocessing", "model", "ts_code"])
     per_stock.write_csv(OUTPUT / "per_stock.csv")
     summary = per_stock.group_by("preprocessing", "model").agg(
         pl.col("qlike").mean().alias("stock_equal_qlike"),
         pl.col("log_mse").mean().alias("stock_equal_log_mse"),
+        pl.col("ru_percent").mean().alias("stock_equal_ru_percent"),
         pl.len().alias("stocks"),
     ).sort(["preprocessing", "stock_equal_qlike"])
     summary.write_csv(OUTPUT / "summary.csv")
-    tests = paired_tests(result)
+    tests, daily = paired_tests(result)
     atomic_json(tests, OUTPUT / "paired_tests.json")
+    mcs = mcs_results(daily)
+    atomic_json(mcs, OUTPUT / "mcs.json")
     robustness = robustness_comparison(result)
     robustness.write_csv(OUTPUT / "preprocessing_robustness.csv")
     stock_robustness = stock_aggregation_robustness(per_stock)
     stock_robustness.write_csv(OUTPUT / "stock_aggregation_robustness.csv")
-    report(summary, robustness, stock_robustness, per_stock, tests, selected)
+    report(summary, robustness, stock_robustness, per_stock, tests, mcs, selected)
     rows_per_model = (
         result.group_by("preprocessing", "model").len().sort(["preprocessing", "model"])
     )
+    linear_inputs = [
+        ROOT / f"experiments_fixed81_zero_filtered/horizon=60/model=ols/scheme={scheme}/models.json"
+        for scheme in SCHEMES
+    ] + [
+        ROOT / (
+            "experiments_fixed81_zero_filtered/horizon=60/model=lasso/scheme=universal/"
+            f"window={window}/models.json"
+        )
+        for window in range(19)
+    ]
     atomic_json(
         {
             "asset": "table4_unseen_2021_expanded_60m",
@@ -498,11 +654,13 @@ def main() -> None:
             "rows": rows_per_model.to_dicts(),
             "pooled_model_refit": False,
             "ols_unseen_refit": True,
+            "mcs": "QLIKE; daily within-stock mean then equal-stock mean; circular 5-day blocks; 5000 reps; seed42; size 5%",
+            "realized_utility": "Equation 21; SR=0.4; gamma=2; stock equal; no transaction costs",
             "market_proxy": "frozen fixed81 inclusive equal-weight market log RV",
             "causal_scope": "held-out stock RV and return clipping bounds only",
             "inputs": {
                 str(path): pilot.digest(path)
-                for path in (MARKET, FEATURE_BINARY, OBSERVATION_BINARY, Path(__file__))
+                for path in (MARKET, FEATURE_BINARY, OBSERVATION_BINARY, Path(__file__), *linear_inputs)
             },
         },
         OUTPUT / "manifest.json",
