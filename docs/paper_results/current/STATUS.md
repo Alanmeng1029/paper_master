@@ -1,6 +1,6 @@
 # 当前论文状态与下一步
 
-更新：2026-09-15。本文是当前工作台账；历史 V1/V2 方案只作为可追溯记录，不作为正式结果。
+更新：2026-09-16。本文是当前工作台账；历史 V1/V2 方案只作为可追溯记录，不作为正式结果。
 
 ## 已完成并可引用
 
@@ -11,7 +11,7 @@
 | 唯一日频RV基础层 | 81股×2,101日；239收益、跨频率RV、半方差、RQ、日历与221个填充缺口均已独立验收 | `observations_fixed81_daily/` |
 | 30分钟线性实验 | OLS/HAR三方案、LASSO Single/Universal已完成 | `experiments_fixed81_zero_filtered/horizon=30/` |
 | 30分钟神经网络 | MLP Universal/Augmented各五窗完成，真实MPS训练且独立验收通过 | `experiments_fixed81_zero_filtered_mps/horizon=30/model=mlp/` |
-| 30分钟共同样本报告 | 10项候选、696,314共同预测键、股票等权损失、DM及MCS | `reports_current/horizon=30/` |
+| 30分钟共同样本报告 | 16项候选、696,314共同预测键、股票等权损失、DM、MCS及RU | `reports_current/horizon=30/` |
 | Fig. 5 时段共同性 | 已按 Eq. (5)-(6) 的 RV 水平、算术平均市场RV、逐股×时段回归重算 | `reports_current/slot_commonality_corrected/` |
 | Fig. 8 共同性与OLS改善 | 已按全样本股票共同性、股票内OOS观测等权、组内股票等权重算 | `reports_current/figure8_corrected/` |
 | 日频与日内共同性 | Eq. (5)-(6) RV水平口径；四频率同104月；六月时间块bootstrap | `reports_current/commonality_daily_intraday/` |
@@ -24,11 +24,14 @@
 | Intraday2Daily完整面板 | 三频率各15项已定义候选，共45项；完整排名、两两DM、MCS和无交易成本RU已独立验收 | `reports_current/intraday2daily_full/` |
 | Figure 2日度log-RV | 81股截面均值及5/25/75/95分位数；零RV异常日显式标注并保留全范围图 | `reports_current/figure2_daily_rv/` |
 | Figure 12时段系数 | OLS Augmented三频率的五窗标准化系数；开盘首段绝对值最大 | `reports_current/figure12_nextday_ols/` |
+| Table 3新增基线 | 三频率SARIMA、30/60分钟XGBoost三方案和10/30/60分钟LSTM均已完成；当前61/68项 | `experiments_fixed81/` |
+| Table 3无交易成本RU | 已完成61/68项并经独立代数形式复算 | `reports_current/table3_utility/` |
+| Table 6经济价值 | SHAR/HARQ 24项已完成分任务MCS和无交易成本RU，并经独立复算 | `reports_current/nextday_robustness/` |
 
-当前30分钟阶段结果中，MLP Universal的股票等权QLIKE为0.210893，OLS Augmented为0.299948。
-30分钟MLP Augmented也已验收（QLIKE 0.211596）。60分钟现有12项候选：原10项共同报告已闭环，LSTM Universal和Augmented也已通过全量验收。LSTM Augmented的QLIKE为0.177562，当前最低；加入LSTM后的DM/MCS尚需重算。见[60分钟结果](RESULTS_60MIN.md)。
+当前30分钟已有16项候选，LSTM Augmented/Universal的股票等权QLIKE为0.207424/0.209150，低于MLP Universal的0.210893。
+60分钟现有16项候选，LSTM、XGBoost和SARIMA均已加入共同报告并重算DM/MCS/RU。LSTM Augmented的QLIKE为0.177562，当前最低。见[60分钟结果](RESULTS_60MIN.md)。
 
-10分钟十项候选已全部生产、独立验收并完成共同样本 DM/MCS 报告。MLP Universal 的股票等权 QLIKE 为 0.315139，MLP Augmented 为 0.320020；Universal 领先。LASSO Universal 为 0.649604，LASSO Single 为 19.715526，后者的高方差尾部导致它虽进入 5% MCS，但平均损失并不具备竞争力。MLP Universal 由前三窗 batch 1024 和后两窗 batch 4096 组装，混合执行参数已完整披露。
+10分钟现有13项候选并完成共同样本DM/MCS/RU。LSTM Universal QLIKE为0.311589，当前最低；LSTM Augmented和MLP Universal分别为0.314761/0.315139。SARIMA QLIKE为1269.629658，由极端低预测尾部主导，不具备竞争力。
 
 Fig. 5 证据不支持“收盘共同性最高”：10分钟收盘时段排 24/24，30分钟排 8/8，60分钟排 3/4。Fig. 8 中 Augmented 相对 Universal 在所有频率和五分位组均降低 QLIKE，但改善并未随共同性单调上升，因此不支持“市场增强的改善主要由更高共同性解释”。原 `reports_current/commonality/` 中的 Fig. 5/8 为探索性 log-RV/按月优先口径，已被上述两个 corrected 产物取代。
 
@@ -47,15 +50,14 @@ Table 5的45项无交易成本RU已按Eq. (21)、SR=0.4、γ=2独立复算通过
 
 10/60分钟Intraday2Daily的HAR和OLS三方案共12项已全量验收。三个日内频率的线性规格在log MSE上均显著差于对应Daily2Daily；QLIKE均受少数严重低估尾部主导。完整24项线性报告位于`reports_current/nextday_linear_all/`。
 
-## 当前生产与下一步
+## 当前冻结状态与后续扩展
 
 训练最多同时运行三项独立任务，内存总量上限为16 GiB；只允许一个神经网络占用MPS，避免训练互相争用统一内存。已验收的高吞吐执行配置为batch 4096加float32规范化缓存；每一项完成后独立验证，再写入正式比较报告。
 
-1. 整理并冻结当前完成资产、文档和归档清单；
-2. 60分钟原十项候选及两项LSTM均已闭环，共12项，待重算DM/MCS；
-3. 10分钟十项候选与共同报告已完成，阶段 A 闭环；
-4. 每个频率完成后生成共同样本报告；
-5. 次日 LASSO、MLP、LSTM、XGBoost、SARIMA、SHAR/HARQ及三频率HAR/OLS已完成；Table 5全候选统计和RU已完成，下一步补Table 3的10/30分钟LSTM与下一block XGBoost。
+1. Table 3主比较集合冻结为10/30/60分钟的13/16/16项与Daily2Daily的16项；全部已完成共同样本损失、DM/MCS和RU。
+2. 10分钟下一block XGBoost三项已按研究决定停止测试，不再列为待办。
+3. Table 3四项和Table 5三项Augmented LASSO因无可核验作者入口而留空，不自行构造伪复现。
+4. 后续若继续研究，优先考虑Figure 9–10机制图、Figure 12重训消融和Table 4未见股票迁移；这些是扩展实验，不改变当前冻结结果。
 
 ## 当前限制
 

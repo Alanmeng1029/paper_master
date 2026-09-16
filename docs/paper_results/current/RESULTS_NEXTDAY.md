@@ -1,4 +1,4 @@
-# 固定81：次日全天波动预测首轮结果
+# 固定81：次日全天波动预测冻结结果
 
 Daily2Daily 与三种 Intraday2Daily 使用完全一致的 87,388 个预测键和次日全天 RV 标签。Daily2Daily/30分钟首轮20项核心候选、10/60分钟新增12项HAR/OLS、24项SHAR/HARQ、1项日频ARIMA，以及24项MLP/LSTM/XGBoost非线性候选均通过输入指纹、日频零值掩码、跨日 embargo、模型恢复和预测复算验收。
 

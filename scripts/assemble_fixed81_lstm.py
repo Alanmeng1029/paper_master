@@ -94,7 +94,15 @@ def main() -> None:
 
     first = identities[0]
     for identity in identities[1:]:
-        for key in ("codes", "scheme", "horizon", "epochs"):
+        for key in (
+            "codes",
+            "scheme",
+            "horizon",
+            "epochs",
+            "sequence_layout",
+            "sequence_length",
+            "channels",
+        ):
             if identity[key] != first[key]:
                 raise ValueError(f"incompatible source identity field: {key}")
     if (
@@ -152,6 +160,9 @@ def main() -> None:
             "execution_batch_size": "mixed"
             if len({row["execution_batch_size"] for row in records}) > 1
             else records[0]["execution_batch_size"],
+            "sequence_layout": first["sequence_layout"],
+            "sequence_length": first["sequence_length"],
+            "channels": first["channels"],
             "device": "mps",
             "cpu_fallback": False,
         }
@@ -167,6 +178,9 @@ def main() -> None:
             "execution_batch_size_by_window": {
                 str(row["window"]): row["execution_batch_size"] for row in records
             },
+            "sequence_layout": identity["sequence_layout"],
+            "sequence_length": identity["sequence_length"],
+            "channels": identity["channels"],
             "rows": result.height,
             "refit": False,
             "zero_rv_policy": "origin-and-target",

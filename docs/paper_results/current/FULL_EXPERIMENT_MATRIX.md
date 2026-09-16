@@ -1,6 +1,6 @@
 # 原论文实验矩阵与A股复现完成度
 
-更新：2026-09-15。参照 Zhang, Zhang, Cucuringu & Qian (2024)《Volatility Forecasting with Machine Learning and Intraday Commonality》正文、Table 1–6、Figure 1–12及附录A–D。本文只把“全量生产、独立验收、进入当前报告”的结果记为完成；代码接口、受限试产、旧V2结果和正在训练的窗口均不算完整结果。
+更新：2026-09-16。参照 Zhang, Zhang, Cucuringu & Qian (2024)《Volatility Forecasting with Machine Learning and Intraday Commonality》正文、Table 1–6、Figure 1–12及附录A–D。本文只把“全量生产、独立验收、进入当前报告”的结果记为完成；代码接口、受限试产、旧V2结果和正在训练的窗口均不算完整结果。10分钟下一block XGBoost已停止测试，Augmented LASSO因无可核验作者入口留空，二者均不是活动待办。
 
 ## 状态定义与总体进度
 
@@ -11,20 +11,21 @@
 | 🧪 | 已实现或已有试产，但未形成完整可引用结果 |
 | ❌ | 尚未实现或尚未运行 |
 | ⛔ | 当前数据不能严格复现 |
+| ⏹ | 经研究决定停止测试，不进入后续队列 |
 | ➖ | 原论文中的概念示意图，不属于实证实验 |
 
 按原论文表格中的“模型×方案×输入频率”统计当前统计损失面板：
 
 | 原论文矩阵 | 原论文单元数 | 当前完成 | 完成率 | 说明 |
 |---|---:|---:|---:|---|
-| Table 3 Panel A：下一block/日频主模型 | 68 | 48 | 70.6% | 10/30分钟各10项；60分钟12项；日频16项 |
-| Table 3 Panel B：RU | 68 | 0 | 0% | 已有预测可计算，但尚未生产 |
+| Table 3 Panel A：下一block/日频主模型 | 68 | 61 | 89.7% | 10分钟13项；30分钟16项；60分钟16项；日频16项 |
+| Table 3 Panel B：RU | 68 | 61 | 89.7% | 已完成单元均按Eq. (21)复算并独立验收 |
 | Table 4 Panel A：未见股票迁移 | 44 | 0 | 0% | 旧V2留出实验不属于严格固定81外部迁移 |
 | Table 4 Panel B：RU | 44 | 0 | 0% | 依赖迁移预测 |
 | Table 5 Panel A：Intraday2Daily主模型 | 48 | 45 | 93.8% | 仅三个无可核验入口的Augmented LASSO单元留空 |
 | Table 5 Panel B：RU | 48 | 45 | 93.8% | 45个已定义单元完成；三项Augmented LASSO随Panel A留空 |
 | Table 6 Panel A：SHAR/HARQ稳健性 | 24 | 24 | 100% | 日频和10/30/60分钟、三方案全部完成 |
-| Table 6 Panel B：RU | 24 | 0 | 0% | 尚未生产 |
+| Table 6 Panel B：RU | 24 | 24 | 100% | 无交易成本RU和分任务MCS已生产并独立验收 |
 
 上述“完成”表示A股适配后的实验单元已经闭环，并不表示与论文完全同构。当前使用81只A股、2018-01-02至2026-08-28、60分钟替代美股65分钟、分钟收盘价替代LOBSTER中间价、单seed42替代10种子集成，并沿用作者公开代码优先的0.1%/99.9%全样本截尾协议。固定股票池和全样本截尾均含前视性质。
 
@@ -59,7 +60,7 @@
 
 | 模型/方案 | 10m下一block | 30m下一block | 60m下一block | Daily2Daily | 当前说明 |
 |---|---|---|---|---|---|
-| SARIMA Single | ❌ | ❌ | ❌ | ✅ | 日频按ARIMA(1,1,1)，405/405拟合收敛；日内季节SARIMA未做 |
+| SARIMA Single | ✅ | ✅ | ✅ | ✅ | 日内三频率和日频均已完成405/405拟合与独立验收 |
 | HAR Single | ✅ | ✅ | ✅ | ✅ | 全量、独立验收 |
 | HAR Universal | ✅ | ✅ | ✅ | ✅ | 全量、独立验收 |
 | HAR Augmented | ✅ | ✅ | ✅ | ✅ | 全量、独立验收 |
@@ -69,21 +70,21 @@
 | LASSO Single | ✅ | ✅ | ✅ | ✅ | 作者固定alpha、滚动800日、60日更新 |
 | LASSO Universal | ✅ | ✅ | ✅ | ✅ | 作者固定alpha、滚动800日、60日更新 |
 | LASSO Augmented | ❌ | ❌ | ❌ | ❌ | 原论文表中存在；当前预注册计划决定不构造缺少可核验作者入口的伪方案，需最终确认是否继续留空 |
-| XGBoost Single | ❌ | ❌ | ❌ | ✅ | Daily2Daily全量验收；下一block仍缺 |
-| XGBoost Universal | ❌ | ❌ | ❌ | ✅ | Daily2Daily全量验收；下一block仍缺 |
-| XGBoost Augmented | ❌ | ❌ | ❌ | ✅ | Daily2Daily全量验收；下一block仍缺 |
+| XGBoost Single | ⏹ | ✅ | ✅ | ✅ | 10分钟停止测试；30/60分钟下一block及Daily2Daily全量验收 |
+| XGBoost Universal | ⏹ | ✅ | ✅ | ✅ | 10分钟停止测试；30/60分钟下一block及Daily2Daily全量验收 |
+| XGBoost Augmented | ⏹ | ✅ | ✅ | ✅ | 10分钟停止测试；30/60分钟下一block及Daily2Daily全量验收 |
 | MLP Universal | ✅ | ✅ | ✅ | ✅ | 作者代码架构；单seed42；10分钟由已验收的不同batch窗口组装 |
 | MLP Augmented | ✅ | ✅ | ✅ | ✅ | 全量、独立验收 |
-| LSTM Universal | ❌ | ❌ | ✅ | ✅ | 60分钟下一block及Daily2Daily均为五窗MPS训练并通过独立权重恢复验收 |
-| LSTM Augmented | ❌ | ❌ | ✅ | ✅ | 60分钟下一block及Daily2Daily均为五窗MPS训练并通过独立权重恢复验收 |
+| LSTM Universal | ✅ | ✅ | ✅ | ✅ | 三个日内频率和Daily2Daily均为五窗MPS训练并通过独立权重恢复验收 |
+| LSTM Augmented | ✅ | ✅ | ✅ | ✅ | 10/30分钟采用审计的day-layout；权重、归一化统计、掩码和全部预测均独立复验 |
 
-10/30分钟现有正式候选各10项，60分钟为12项，共同预测键分别为2,085,481、696,314和348,252。10/30分钟MLP Universal的QLIKE最低，分别为0.315139和0.210893；60分钟LSTM Augmented以0.177562优于LSTM Universal的0.179423和MLP Universal的0.180090。由于10/30分钟LSTM和下一block XGBoost未完成，尚不能复述原论文“神经网络整体优于线性和树模型”的完整结论。
+10/30/60分钟冻结候选分别为13、16和16项，共同预测键分别为2,085,481、696,314和348,252。三个频率的最低QLIKE均来自LSTM：10分钟Universal 0.311589，30/60分钟Augmented分别为0.207424/0.177562。10分钟XGBoost未测试，因此结论明确限定于冻结候选集合。
 
 Table 3仍有以下面板缺口：
 
-- **Panel A统计损失**：缺20个单元，其中下一block XGBoost 9个、10/30分钟下一block LSTM 4个、日内SARIMA 3个、Augmented LASSO 4个。
-- **MCS标记**：三个日内频率仅对当前10项候选完成；模型集合扩展后必须重算。日频尚无完整共同候选MCS。
-- **Panel B经济价值**：所有模型的RU尚未计算。
+- **Panel A统计损失**：原论文矩阵缺7个单元；10分钟下一block XGBoost 3个已停止测试，Augmented LASSO 4个按预注册边界留空。
+- **MCS标记**：三个日内频率已对13/16/16项冻结候选完成；只在研究者未来主动改变候选集合时才需重算。
+- **Panel B经济价值**：已完成61个已验收单元的无交易成本RU；余下7项随Panel A缺口。
 - **RU-TC**：当前没有bid/ask和90日中位买卖价差，无法严格复现。
 
 ## Figure 9–10：变量重要性与交互
@@ -138,8 +139,8 @@ Table 5现已完成45/48个统计损失单元。XGBoost九项、MLP六项和LSTM
 | 60m Intraday2Daily SHAR/HARQ三方案 | ✅ | 最佳分别为33.305909/6.034042 |
 | MSE与QLIKE | ✅ | 24/24单元完成并独立验收 |
 | 日内对日频DM/bootstrap | ✅ | QLIKE受极端尾部影响；log MSE的18组比较均显著支持日频更好 |
-| Table 6的MCS星号 | ❌ | 尚未在该完整候选集合上计算 |
-| RU | ❌ | 尚未计算 |
+| Table 6的MCS星号 | ✅ | 四个任务均按日频股票等权QLIKE、5日循环块、5000次重采样计算 |
+| RU | ✅ | 24项均按Eq. (21)、SR=0.4、gamma=2复算并独立验收 |
 | RU-TC | ⛔ | 缺bid/ask |
 
 因此A股证据不支持原论文“日内SHAR/HARQ普遍改善次日预测”的结论。
@@ -157,9 +158,9 @@ Table 5现已完成45/48个统计损失单元。XGBoost九项、MLP六项和LSTM
 | 原论文项目 | 当前状态 | 说明 |
 |---|---|---|
 | MSE与QLIKE公式 | ✅ | 股票内OOS均值后股票等权；当前报告两者均保留 |
-| Appendix C / Table C.1 DM | 🟡 | 三个下一block频率已有当前候选DM；Table 5每频率15项已定义候选已完成两两DM；Table 3/6仍未闭环 |
-| MCS | 🟡 | 三个下一block频率当前候选、四个次日非线性任务及Table 5完整已定义集合已完成；Table 3/6仍需重算 |
-| 无交易成本RU | 🟡 | Table 5的45个已定义单元已按Eq. (21)、SR=0.4、γ=2完成并独立复算；Table 3/4/6仍缺 |
+| Appendix C / Table C.1 DM | 🟡 | 三个下一block冻结频率、Table 5每频率15项已定义候选和Table 6均已完成；Table 4未做 |
+| MCS | 🟡 | 三个下一block冻结候选、四个次日非线性任务、Table 5及Table 6均完成；Table 4未做 |
+| 无交易成本RU | 🟡 | Table 3的61项、Table 5的45项和Table 6的24项均完成并独立复算；Table 4未做 |
 | RU-TC | ⛔ | 无bid/ask，不能构造原文90日中位价差 |
 | Appendix B.1超参数表 | 🟡 | 参数与来源已审计；MLP采用作者128/32实现，LSTM按论文128/64；XGBoost的Daily2Daily与Intraday2Daily十二项已生产，下一block仍缺 |
 | 10种子神经网络集成 | ❌ | 当前固定单seed42，有意偏离；若不补，须作为限制而非完整复现 |
@@ -179,7 +180,7 @@ Table 5现已完成45/48个统计损失单元。XGBoost九项、MLP六项和LSTM
 | Table 2 | 共同性统计 | 🟡 | 均值/标准差完成，VIX相关列缺失 |
 | Figure 5 | 时段共同性 | ✅ | 完成，A股结论与原文相反 |
 | Figure 6 | XGBoost概念示意 | ➖ | 非实证实验，可在写作时重绘 |
-| Table 3 | 主预测矩阵 | 🟡 | Panel A 48/68；Panel B未做 |
+| Table 3 | 主预测矩阵 | 🟡 | Panel A与无交易成本RU均为61/68 |
 | Figure 7 | OLS方案差异 | 🟡 | 三个日内面板完成，日频面板缺失 |
 | Figure 8 | 共同性五分位 | 🟡 | 三个日内面板完成，日频面板缺失 |
 | Figure 9 | 敏感度 | ❌ | 未做 |
@@ -187,7 +188,7 @@ Table 5现已完成45/48个统计损失单元。XGBoost九项、MLP六项和LSTM
 | Table 4 | 未见股票 | ❌ | 未做 |
 | Figure 11 | Intraday2Daily概念示意 | ➖ | 非实证实验，可在写作时重绘 |
 | Table 5 | Intraday2Daily主矩阵 | 🟡 | Panel A与无交易成本RU均为45/48；三项Augmented LASSO留空；RU-TC不可得 |
-| Table 6 | SHAR/HARQ | 🟡 | Panel A 24/24完成；MCS、RU及RU-TC未闭环 |
+| Table 6 | SHAR/HARQ | 🟡 | Panel A、MCS和无交易成本RU均完成；RU-TC因缺bid/ask不可得 |
 | Figure 12 | 次日时段系数 | ✅ | 三频率已完成；开盘首段绝对系数最大，收盘排名3/24、2/8、2/4 |
 | Table A.1 | 共同性驱动因素 | ❌ | 未做 |
 | Table B.1 | 超参数 | 🟡 | 规格已记录，部分模型尚未生产且单seed偏离 |
@@ -210,22 +211,22 @@ Table 5现已完成45/48个统计损失单元。XGBoost九项、MLP六项和LSTM
 
 ## 仍不能写入论文的结论
 
-1. LSTM在下一block的10/30分钟是否优于MLP或线性模型。
-2. 神经网络在完整下一block矩阵中是否整体优于XGBoost。
+1. 神经网络在包含10分钟XGBoost的完整下一block矩阵中是否整体占优；该模型已停止测试，因此不回答。
+2. 当前LSTM领先是否能推广到未测试的模型、其它股票池或其它市场。
 3. 存在可推广到未见股票的universal volatility mechanism。
 4. 收盘时段对次日全天RV预测最重要。
-5. Table 3/4/6中模型改善是否带来更高RU，以及任何扣除交易成本后的RU-TC结论。
+5. Table 4中模型改善是否带来更高RU，以及任何扣除交易成本后的RU-TC结论。
 6. 情绪、市场不确定性或消费者信心驱动A股共同性。
 7. 神经网络优势来自特定非线性交互，而不是过拟合。
 
 ## 完整补齐顺序
 
 1. **冻结次日非线性结果**：Daily2Daily与三种Intraday2Daily的MLP、LSTM、XGBoost共24项已完成两两DM和分任务MCS。
-2. **完成下一block模型列**：重新测量30/10分钟LSTM batch并完成四项；实现XGBoost九项和日内SARIMA三项。
+2. **冻结下一block模型列**：SARIMA三项和10/30/60分钟LSTM六项已完成；10分钟XGBoost三项停止测试。
 3. **闭合Table 5统计面板**：当前45/48且完整已定义集合的DM/MCS已完成；确认三个Augmented LASSO继续按预注册边界留空后冻结Panel A。
-4. **继续无交易成本RU**：Table 5的45项已完成；继续对Table 3当前共同候选和Table 6生产验收。
+4. **冻结无交易成本RU**：Table 3的61项、Table 5的45项和Table 6的24项均已生产并独立验收。
 5. **处理Augmented LASSO边界**：坚持当前预注册留空并在论文声明，或另立论文公式补充实现；不得混称作者代码复现。
-6. **重算统计结论**：Table 3/5/6完整共同键、MSE、QLIKE、DM和MCS；随后计算无交易成本RU。
+6. **保持统计结论同步**：Table 3/5/6的共同键、MSE、QLIKE、DM、MCS和无交易成本RU均已按冻结集合生成；候选集合不变时不再重算。
 7. **完成解释性图**：Figure 9、10、12，加入收盘与等长时段消融。
 8. **完成Table 4迁移**：冻结池外股票，建立严格无泄漏预处理，先30分钟再扩展三频率和日频。
 9. **补低成本图表**：Figure 2已完成；继续Figure 7/8日频面板。
