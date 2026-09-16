@@ -15,7 +15,7 @@ import torch
 import yaml
 
 from intraday_volatility.fixed81_estimators import fit_paper_lstm, require_mps
-from intraday_volatility.fixed81_nextday import nextday_fitting_windows
+from intraday_volatility.fixed81_nextday import lstm_sequence_columns, nextday_fitting_windows
 from intraday_volatility.io import atomic_json, atomic_parquet
 
 
@@ -35,18 +35,6 @@ def split(frame: pl.DataFrame, calendar: list, left: int, right: int) -> pl.Data
     return selected
 
 
-def sequence_columns(frame: pl.DataFrame, scheme: str) -> tuple[list[str], int, int]:
-    """Return time-major flat columns so reshape yields time x channels."""
-    own = sorted(column for column in frame.columns if column.startswith("own_"))
-    market = sorted(column for column in frame.columns if column.startswith("market_"))
-    if not own or len(own) != len(market):
-        raise ValueError("next-day LSTM channels are incomplete")
-    if scheme == "universal":
-        return own, len(own), 1
-    columns = [column for pair in zip(own, market, strict=True) for column in pair]
-    return columns, len(own), 2
-
-
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", type=Path, default=Path("configs/author_v3_mlp_mps.yaml"))
@@ -61,15 +49,23 @@ def main() -> None:
     parser.add_argument("--max-stocks", type=int)
     parser.add_argument("--max-epochs", type=int)
     parser.add_argument("--execution-batch-size", type=int)
+    parser.add_argument("--drop-sequence-positions", type=int, nargs="*", default=[])
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
+    drop_positions = tuple(sorted(set(args.drop_sequence_positions)))
+    if len(drop_positions) != len(args.drop_sequence_positions):
+        raise SystemExit("drop sequence positions must be unique")
+    if drop_positions and not args.task.startswith("intraday"):
+        raise SystemExit("sequence-position ablation is defined only for Intraday2Daily")
+    if drop_positions and args.output_root is None and not args.dry_run:
+        raise SystemExit("sequence-position ablation requires --output-root")
 
     limits = [args.max_windows, args.max_stocks, args.max_epochs, args.execution_batch_size]
     if any(value is not None and value < 1 for value in limits):
         raise SystemExit("all execution bounds must be positive")
     bounded = any(value is not None for value in (args.max_windows, args.max_stocks, args.max_epochs))
-    adapted = bounded or args.execution_batch_size is not None
+    adapted = bounded or args.execution_batch_size is not None or bool(drop_positions)
     if adapted and args.output_root is None and not args.dry_run:
         raise SystemExit("bounded or adapted runs require --output-root")
 
@@ -120,8 +116,10 @@ def main() -> None:
     if any(not path.is_file() for path in paths):
         raise SystemExit("next-day stock inventory is incomplete")
     frames = {code: pl.read_parquet(path).sort("trade_date") for code, path in zip(members, paths, strict=True)}
-    columns, sequence_length, channels = sequence_columns(next(iter(frames.values())), args.scheme)
-    if any(sequence_columns(frame, args.scheme) != (columns, sequence_length, channels)
+    columns, sequence_length, channels = lstm_sequence_columns(
+        next(iter(frames.values())), args.scheme, drop_positions
+    )
+    if any(lstm_sequence_columns(frame, args.scheme, drop_positions) != (columns, sequence_length, channels)
            for frame in frames.values()):
         raise RuntimeError("next-day predictor schema differs across stocks")
 
@@ -149,6 +147,7 @@ def main() -> None:
             "windows": len(windows), "features": len(columns), "epochs": epochs,
             "execution_batch_size": batch_size, "validation_days": int(config["validation_days"]),
             "sequence_length": sequence_length, "channels": channels, "row_counts": row_counts,
+            "dropped_sequence_positions": list(drop_positions),
             "device": "mps" if torch.backends.mps.is_available() else "unavailable",
         }))
         return
@@ -165,6 +164,7 @@ def main() -> None:
         "execution_batch_size": batch_size, "author_batch_size": int(config["batch_size"]),
         "validation_days": int(config["validation_days"]), "features": columns,
         "sequence_length": sequence_length, "channels": channels,
+        "dropped_sequence_positions": list(drop_positions),
         "seed": int(config["seed"]), "device": str(device), "cpu_fallback": False,
         "python": sys.version, "torch": str(torch.__version__), "numpy": np.__version__,
     }
@@ -252,6 +252,7 @@ def main() -> None:
         atomic_json({"models": [{
             "window": window_index, "stocks": members, "features": columns,
             "sequence_length": sequence_length, "channels": channels,
+            "dropped_sequence_positions": list(drop_positions),
             "training_rows": train.height, "validation_rows": valid.height,
             "training_audit": training_audit,
             "checkpoint_hashes": {
@@ -285,6 +286,7 @@ def main() -> None:
         "target": "next_complete_daily_log_rv", "fixed_members": len(members),
         "rows": result.height, "windows": len(windows), "bounded": bounded,
         "features": len(columns), "sequence_length": sequence_length, "channels": channels,
+        "ablation": bool(drop_positions), "dropped_sequence_positions": list(drop_positions),
         "seed": int(config["seed"]), "refit": False,
         "execution_batch_size": batch_size, "author_batch_size": int(config["batch_size"]),
         "author_deviation": True,

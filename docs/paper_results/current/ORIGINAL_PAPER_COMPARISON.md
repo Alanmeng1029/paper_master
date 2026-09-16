@@ -16,7 +16,7 @@
 | 在未见股票上仍有效，支持 universal volatility mechanism | 未做训练股票与测试股票分离的迁移实验 | 不能判断 | 不使用“universal mechanism”结论。 |
 | SARIMA、XGBoost、LSTM 的完整模型比较支持ML优势 | 日频和三个日内SARIMA、全部LSTM、Daily2Daily/Intraday2Daily XGBoost及30/60分钟下一block XGBoost均已完成 | 部分支持 | SARIMA明显不具竞争力；LSTM在冻结候选中领先。10分钟下一block XGBoost已停止测试，明确作为研究边界。 |
 | Intraday2Daily 优于传统日频 HAR/SHAR/HARQ | MLP Universal/Augmented方向上略优但不显著；SHAR/HARQ的18组日内对日频比较均为日频QLIKE更低，日内线性预测存在严重低估尾部 | 不支持线性模型结论；MLP仅方向性支持 | “MLP使用日内输入的平均损失略低但不显著；HAR、SHAR、HARQ等线性模型未从日内分解中受益。” |
-| 日内到日频预测存在收盘时段效应 | 三频率标准化OLS系数均以开盘首段绝对值最大；尚缺重训消融 | 不支持系数版本 | “A股标准化OLS系数不支持收盘最重要。” |
+| 日内到日频预测存在收盘时段效应 | 三频率标准化OLS系数均以开盘首段绝对值最大；60分钟LSTM去开盘QLIKE恶化0.008358，去收盘仅0.002327 | 不支持 | “A股样本中，开盘的增量预测价值显著高于收盘。” |
 | 经济效用（RU、RU-TC）得到改善 | Table 3已完成61/68项RU，Table 5完成45/48项RU，Table 6完成24/24项RU；RU-TC缺bid/ask数据 | 部分支持 | 可报告无交易成本RU；不报告RU-TC。 |
 
 ## 已完成频率的预测细节

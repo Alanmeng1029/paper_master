@@ -184,6 +184,35 @@ def predictor_columns(frame: pl.DataFrame, scheme: str) -> list[str]:
     return own if scheme in ("single", "universal") else own + market
 
 
+def lstm_sequence_columns(
+    frame: pl.DataFrame, scheme: str, drop_positions: tuple[int, ...] = ()
+) -> tuple[list[str], int, int]:
+    """Return time-major LSTM columns, optionally removing matched time positions.
+
+    For Augmented models a removed position always drops both the own-stock and
+    market channels. This keeps the ablation symmetric and preserves the
+    sequence interpretation used by :class:`PaperLSTM`.
+    """
+    if scheme not in ("universal", "augmented"):
+        raise ValueError("LSTM scheme must be universal or augmented")
+    own = sorted(column for column in frame.columns if column.startswith("own_"))
+    market = sorted(column for column in frame.columns if column.startswith("market_"))
+    if not own or len(own) != len(market):
+        raise ValueError("next-day LSTM channels are incomplete")
+    dropped = tuple(sorted(set(drop_positions)))
+    if len(dropped) != len(drop_positions):
+        raise ValueError("duplicate LSTM drop positions")
+    if any(position < 0 or position >= len(own) for position in dropped):
+        raise ValueError("LSTM drop position is outside the sequence")
+    kept = [position for position in range(len(own)) if position not in dropped]
+    if not kept:
+        raise ValueError("LSTM ablation cannot remove the entire sequence")
+    if scheme == "universal":
+        return [own[position] for position in kept], len(kept), 1
+    columns = [column for position in kept for column in (own[position], market[position])]
+    return columns, len(kept), 2
+
+
 def har_feature_frame(frame: pl.DataFrame, scheme: str) -> tuple[pl.DataFrame, list[str]]:
     """Build author-inspired HAR predictors under the frozen next-day contract.
 

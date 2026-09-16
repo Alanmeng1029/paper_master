@@ -24,6 +24,7 @@
 | Intraday2Daily完整面板 | 三频率各15项已定义候选，共45项；完整排名、两两DM、MCS和无交易成本RU已独立验收 | `reports_current/intraday2daily_full/` |
 | Figure 2日度log-RV | 81股截面均值及5/25/75/95分位数；零RV异常日显式标注并保留全范围图 | `reports_current/figure2_daily_rv/` |
 | Figure 12时段系数 | OLS Augmented三频率的五窗标准化系数；开盘首段绝对值最大 | `reports_current/figure12_nextday_ols/` |
+| Figure 12时段消融 | 60分钟LSTM Augmented同预算重训；去开盘QLIKE恶化0.008358，约为去收盘的3.6倍 | `reports_current/figure12_lstm_ablation/` |
 | Figure 7/8日频面板 | 已用现有Daily2Daily OLS的87,388条OOS预测完成，无重训 | `reports_current/figures7_8_daily/` |
 | Figure 9/10机制图 | 已读取60分钟Augmented五窗OLS/MLP/LSTM；敏感度、部分依赖和交互指标已生成，无重训 | `reports_current/figures9_10/` |
 | Table 3新增基线 | 三频率SARIMA、30/60分钟XGBoost三方案和10/30/60分钟LSTM均已完成；当前61/68项 | `experiments_fixed81/` |
@@ -59,7 +60,7 @@ Table 5的45项无交易成本RU已按Eq. (21)、SR=0.4、γ=2独立复算通过
 1. Table 3主比较集合冻结为10/30/60分钟的13/16/16项与Daily2Daily的16项；全部已完成共同样本损失、DM/MCS和RU。
 2. 10分钟下一block XGBoost三项已按研究决定停止测试，不再列为待办。
 3. Table 3四项和Table 5三项Augmented LASSO因无可核验作者入口而留空，不自行构造伪复现。
-4. Figure 7–10已在不重训的条件下补齐。若继续研究，下一个需要训练的核心项是Figure 12时段消融；Table 4未见股票迁移可作为更后面扩展。下一block主结果已冻结，本轮没有新启动训练。
+4. Figure 7–10与Figure 12核心解释实验均已补齐。当前没有必须继续训练的核心项；若要扩大论文外推范围，下一项是Table 4严格未见股票迁移。下一block主结果保持冻结。
 
 ## 当前限制
 

@@ -7,6 +7,7 @@ import pytest
 from intraday_volatility.fixed81_nextday import (
     build_nextday_rows,
     har_feature_frame,
+    lstm_sequence_columns,
     nextday_fitting_windows,
     nextday_lasso_windows,
     predictor_columns,
@@ -80,6 +81,22 @@ def test_intraday2daily_rejects_missing_slot_before_training():
     market_intra = _intraday_fixture(dates, 8, "market_log_rv")
     with pytest.raises(ValueError, match="stock intraday grid"):
         build_nextday_rows(daily, market, intraday=own_intra, market_intraday=market_intra, horizon=30)
+
+
+def test_lstm_ablation_drops_matched_own_and_market_time_position():
+    dates, daily, market = _daily_fixture()
+    rows = build_nextday_rows(
+        daily, market, intraday=_intraday_fixture(dates, 4, "log_rv"),
+        market_intraday=_intraday_fixture(dates, 4, "market_log_rv"), horizon=60,
+    )
+    columns, sequence_length, channels = lstm_sequence_columns(rows, "augmented", (19,))
+    assert sequence_length == 22
+    assert channels == 2
+    assert "own_i2d_19" not in columns
+    assert "market_i2d_19" not in columns
+    assert columns[-2:] == ["own_i2d_22", "market_i2d_22"]
+    assert all(columns[index].split("_i2d_")[1] == columns[index + 1].split("_i2d_")[1]
+               for index in range(0, len(columns), 2))
 
 
 def test_nextday_windows_embargo_origin_whose_label_is_first_test_day():

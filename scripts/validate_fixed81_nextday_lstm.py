@@ -13,7 +13,7 @@ import yaml
 
 from intraday_volatility.evaluation import add_losses
 from intraday_volatility.fixed81_estimators import paper_lstm
-from intraday_volatility.fixed81_nextday import nextday_fitting_windows
+from intraday_volatility.fixed81_nextday import lstm_sequence_columns, nextday_fitting_windows
 from intraday_volatility.io import atomic_json
 
 
@@ -24,16 +24,6 @@ def split(frame: pl.DataFrame, calendar: list, left: int, right: int) -> pl.Data
     if selected.height != right - left:
         raise SystemExit("independent split has an incomplete origin grid")
     return selected.filter("sample_eligible")
-
-
-def sequence_columns(frame: pl.DataFrame, scheme: str) -> tuple[list[str], int, int]:
-    own = sorted(column for column in frame.columns if column.startswith("own_"))
-    market = sorted(column for column in frame.columns if column.startswith("market_"))
-    if not own or len(own) != len(market):
-        raise ValueError("next-day LSTM channels are incomplete")
-    if scheme == "universal":
-        return own, len(own), 1
-    return [column for pair in zip(own, market, strict=True) for column in pair], len(own), 2
 
 
 parser = argparse.ArgumentParser()
@@ -62,7 +52,10 @@ members = (
 )
 frames = {code: pl.read_parquet(input_root / f"stock={code}" / "rows.parquet").sort("trade_date")
           for code in members}
-columns, sequence_length, channels = sequence_columns(next(iter(frames.values())), manifest["scheme"])
+drop_positions = tuple(manifest.get("dropped_sequence_positions", []))
+columns, sequence_length, channels = lstm_sequence_columns(
+    next(iter(frames.values())), manifest["scheme"], drop_positions
+)
 calendar = (
     pl.read_parquet(root / "reference/trading_calendar.parquet")
     .filter(pl.col("is_observed_market_day")).sort("trade_date")["trade_date"].to_list()
@@ -84,6 +77,7 @@ for window_index, window in enumerate(windows):
     model_entry = json.loads((window_root / "models.json").read_text())["models"][0]
     if (model_entry["features"] != columns or model_entry["stocks"] != members
             or model_entry["sequence_length"] != sequence_length or model_entry["channels"] != channels
+            or model_entry.get("dropped_sequence_positions", []) != list(drop_positions)
             or manifest["sequence_length"] != sequence_length or manifest["channels"] != channels):
         raise SystemExit("stored feature order or stock pool differs from canonical input")
     checkpoints = model_entry["checkpoint_hashes"]

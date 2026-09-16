@@ -245,9 +245,13 @@ Table 6的24/24项统计损失、四个分任务MCS和无交易成本RU均已完
 
 ## 12. Figure 12：次日预测的时段作用
 
-OLS Augmented的五窗标准化系数按`beta乘训练输入标准差`计算。三个频率均以个股通道的开盘首段绝对系数最大；收盘段排名分别为10分钟3/24、30分钟2/8、60分钟2/4。这不支持原论文“收盘时段最重要”的系数版本，但系数大小不能代替移除时段后的重新训练，因此尚不能给出因果式重要性结论。
+OLS Augmented的五窗标准化系数按`beta乘训练输入标准差`计算。三个频率均以个股通道的开盘首段绝对系数最大；收盘段排名分别为10分钟3/24、30分钟2/8、60分钟2/4。
+
+60分钟Intraday2Daily LSTM Augmented进一步完成三组重训消融。完整模型QLIKE为0.108330；移除早午后、收盘、开盘60分钟后分别为0.109766、0.110657和0.116688。去开盘相对完整模型恶化0.008358，是去收盘0.002327的约3.6倍；去开盘与去收盘的日度配对QLIKE差为0.006060，DM p=7.70e-10，5日块bootstrap 95%区间为[0.004393, 0.008241]。在该60分钟LSTM规格中，开盘的增量预测价值显著高于收盘，不支持原论文的收盘主导结论。
 
 ![Figure 12 标准化时段系数](../../../artifacts/research_v3_author/reports_current/figure12_nextday_ols/figure_12_standardized_coefficients.png)
+
+![Figure 12 LSTM时段重训消融](../../../artifacts/research_v3_author/reports_current/figure12_lstm_ablation/figure_12_lstm_time_ablation.png)
 
 ## 13. 经济价值与交易成本边界
 
@@ -271,7 +275,7 @@ RU-TC未计算。原论文使用过去90日完整中位买卖价差模拟线性�
 | 神经网络优势源于复杂交互 | Figure 10中LSTM/MLP交互强度仅0.74%/5.73%目标标准差 | 不支持强交互解释 |
 | 未见股票仍有效 | Table 4尚未做 | 不能判断 |
 | Intraday2Daily优于传统日频模型 | LSTM有条件支持；HAR/OLS/LASSO/SHAR/HARQ不支持 | 条件性支持 |
-| 收盘时段对次日预测最重要 | 标准化OLS系数由开盘首段最大 | 不支持系数版本 |
+| 收盘时段对次日预测最重要 | 标准化OLS系数由开盘首段最大；60分钟LSTM去开盘恶化显著大于去收盘 | 不支持 |
 | 统计改善带来经济价值 | LSTM在Table 3/5的QLIKE与RU排序基本一致 | 支持无交易成本版本 |
 
 ## 15. 当前可写入论文的结论
@@ -289,7 +293,7 @@ RU-TC未计算。原论文使用过去90日完整中位买卖价差模拟线性�
 - 10分钟LSTM是否优于未测试的下一block XGBoost。
 - 神经网络优势是否来自特定非线性交互，而不是过拟合。
 - 训练好的Universal/Augmented模型能否无泄漏迁移到池外新股票。
-- 收盘时段是否在重训消融意义下最重要。
+- Figure 12的开盘优势是否可以从60分钟LSTM推广到10/30分钟和MLP。
 - 情绪、市场不确定性或消费者信心是否驱动A股共同性。
 - 多随机种子、网络层数与更新频率是否不改变当前结论。
 - 任何扣除真实交易成本后的RU-TC结论。
@@ -311,14 +315,14 @@ RU-TC未计算。原论文使用过去90日完整中位买卖价差模拟线性�
 | Table 5 | [完整45项报告](../../../artifacts/research_v3_author/reports_current/intraday2daily_full/REPORT.md) | 冻结45项 |
 | Table 6 | [24项稳健性报告](../../../artifacts/research_v3_author/reports_current/nextday_robustness/REPORT.md) | 完成 |
 | Figure 9-10 | [图、CSV与可复算说明](../../../artifacts/research_v3_author/reports_current/figures9_10/REPORT.md) | 已用现有模型完成，无重训 |
-| Figure 12 | [PNG](../../../artifacts/research_v3_author/reports_current/figure12_nextday_ols/figure_12_standardized_coefficients.png) / [CSV](../../../artifacts/research_v3_author/reports_current/figure12_nextday_ols/coefficient_summary.csv) | 系数图完成，消融未做 |
+| Figure 12 | [系数图](../../../artifacts/research_v3_author/reports_current/figure12_nextday_ols/figure_12_standardized_coefficients.png) / [重训消融图](../../../artifacts/research_v3_author/reports_current/figure12_lstm_ablation/figure_12_lstm_time_ablation.png) / [消融报告](../../../artifacts/research_v3_author/reports_current/figure12_lstm_ablation/REPORT.md) | 60分钟LSTM核心消融完成 |
 
 ## 18. 被合并的原始报告清单
 
 以下报告的有效结论已经并入本文档；它们继续保留用于审计和机器复算：
 
 - `commonality/`、`daily_commonality/`、`commonality_daily_intraday/`：描述统计和共同性；
-- `slot_commonality_corrected/`、`figure8_corrected/`、`figures7_8_daily/`、`figures9_10/`、`figure2_daily_rv/`、`figure12_nextday_ols/`：正式图表；
+- `slot_commonality_corrected/`、`figure8_corrected/`、`figures7_8_daily/`、`figures9_10/`、`figure2_daily_rv/`、`figure12_nextday_ols/`、`figure12_lstm_ablation/`：正式图表；
 - `horizon=10/30/60/`、`table3_utility/`：Table 3损失、DM、MCS和RU；
 - `nextday_ols_30m/`、`nextday_linear_30m/`、`nextday_core_30m/`：首轮30分钟诊断，已被全频率结果吸收；
 - `nextday_linear_all/`：三频率HAR/OLS同标签比较；
