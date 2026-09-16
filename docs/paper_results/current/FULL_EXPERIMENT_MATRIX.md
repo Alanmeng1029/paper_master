@@ -101,15 +101,17 @@ Table 3仍有以下面板缺口：
 
 | 内容 | 当前状态 | 说明 |
 |---|---|---|
-| 固定81外训练/测试股票名单 | ❌ | 计划从池外按流动性与覆盖规则冻结最多20只，尚未生成正式名单 |
+| 固定81外训练/测试股票名单 | 🟡 | 已按2021--2023信息冻结5只2021年上市股票作60分钟pilot；正式扩样名单尚未冻结 |
 | 无泄漏预处理 | ❌ | 留出股不得进入训练、早停、调参或标准化统计；需另存预处理版本 |
-| OLS Unseen基准 | ❌ | 尚未按正式固定81外股票生产 |
-| Universal/Augmented迁移 | ❌ | OLS、LASSO、XGBoost、MLP、LSTM均未做 |
-| MSE/QLIKE、MCS | ❌ | 依赖上述预测 |
+| OLS Unseen基准 | 🟡 | 5只股票、三个后期窗口的60分钟pilot已生产；正式扩样未做 |
+| Universal/Augmented迁移 | 🟡 | 60分钟MLP/LSTM四项pilot已直接复用checkpoint，未重训pooled模型 |
+| MSE/QLIKE、MCS | 🟡 | pilot已完成QLIKE、log MSE、DM和块bootstrap；正式MCS依赖扩样 |
 | RU | ❌ | 依赖上述预测 |
 | RU-TC | ⛔ | 缺bid/ask |
 
 仓库中的旧V2哈希留出及`run_unseen_stock_e3.py`不满足当前“训练81只、池外真实未见股票、严格无泄漏预处理”的定义，不能计入Table 4。
+
+当前pilot位于`table4_unseen_pilot_2021/`：LSTM Augmented QLIKE为0.142280，OLS Unseen为0.196680；改善覆盖5/5只股票，但回顾式截尾限制尚未消除，因此仍不计入正式44单元完成度。
 
 ## Table 5：Intraday2Daily主模型
 

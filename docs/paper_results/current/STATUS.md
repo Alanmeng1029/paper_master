@@ -27,6 +27,7 @@
 | Figure 12时段消融 | 60分钟LSTM Augmented同预算重训；去开盘QLIKE恶化0.008358，约为去收盘的3.6倍 | `reports_current/figure12_lstm_ablation/` |
 | Figure 7/8日频面板 | 已用现有Daily2Daily OLS的87,388条OOS预测完成，无重训 | `reports_current/figures7_8_daily/` |
 | Figure 9/10机制图 | 已读取60分钟Augmented五窗OLS/MLP/LSTM；敏感度、部分依赖和交互指标已生成，无重训 | `reports_current/figures9_10/` |
+| Table 4迁移pilot | 5只2021年上市池外股票；60分钟冻结MLP/LSTM直接迁移显著优于OLS Unseen，尚非正式扩样 | `table4_unseen_pilot_2021/` |
 | Table 3新增基线 | 三频率SARIMA、30/60分钟XGBoost三方案和10/30/60分钟LSTM均已完成；当前61/68项 | `experiments_fixed81/` |
 | Table 3无交易成本RU | 已完成61/68项并经独立代数形式复算 | `reports_current/table3_utility/` |
 | Table 6经济价值 | SHAR/HARQ 24项已完成分任务MCS和无交易成本RU，并经独立复算 | `reports_current/nextday_robustness/` |
