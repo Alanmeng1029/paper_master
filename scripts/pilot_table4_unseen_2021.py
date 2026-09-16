@@ -14,9 +14,7 @@ import subprocess
 
 import numpy as np
 import polars as pl
-import torch
 
-from intraday_volatility.fixed81_estimators import author_mlp, paper_lstm
 from intraday_volatility.evaluation import block_bootstrap_ci, dm_test
 from intraday_volatility.io import atomic_json, atomic_parquet
 
@@ -96,6 +94,9 @@ def fitting_windows(calendar_length: int) -> list[tuple[int, int, int]]:
 
 
 def load_checkpoint(model_name: str, scheme: str, window: int, width: int):
+    import torch
+    from intraday_volatility.fixed81_estimators import author_mlp, paper_lstm
+
     if model_name == "mlp":
         run = ROOT / f"experiments_fixed81_zero_filtered_mps/horizon=60/model=mlp/scheme={scheme}"
     else:
@@ -118,6 +119,8 @@ def load_checkpoint(model_name: str, scheme: str, window: int, width: int):
 
 
 def neural_prediction(frame: pl.DataFrame, model_name: str, scheme: str, window: int) -> pl.DataFrame:
+    import torch
+
     width = 160 if scheme == "augmented" else 80
     columns = [f"f_{index:04}" for index in range(width)]
     model, stats = load_checkpoint(model_name, scheme, window, width)

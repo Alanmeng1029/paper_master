@@ -204,7 +204,7 @@ Figure 9在不重训的前提下读取60分钟Intraday2Daily Augmented的五窗O
 
 Figure 10固定其他变量为训练均值，在市场收盘60分钟RV的10/50/90分位下改变个股收盘RV。OLS的差分中的差分为0；LSTM与MLP的绝对交互强度平均分别仅为训练目标标准差的0.74%和5.73%。因此当前只能说MLP存在小幅局部非线性，LSTM交互很弱；不能把神经网络优势归因于强而稳定的个股×市场交互。
 
-Table 4已完成一个不计入正式完成度的60分钟可行性小样本：从固定81之外按2021--2023年信息选择5只2021年上市股票，冻结现有MLP/LSTM checkpoint，在2024-04-10至2026-08-28直接迁移。LSTM Augmented、LSTM Universal、MLP Universal、MLP Augmented和OLS Unseen的QLIKE分别为0.142280、0.143574、0.143853、0.146385和0.196680。LSTM Augmented在5/5只股票上优于OLS Unseen；日度配对差为-0.054530，DM p=4.69e-7，5日块bootstrap区间为[-0.078265, -0.036907]。该结果支持继续扩大样本，但因只有5只股票且仍沿用主线回顾式截尾，尚不能声称已完成严格Table 4或证明普适机制。
+Table 4已扩展到16只固定81池外、2021年上市股票；选股只使用2021--2023年信息，冻结现有MLP/LSTM checkpoint，在2024-04-10至2026-08-28直接迁移。每个测试窗前历史单独估计留出股RV/收益率截尾的因果口径下，LSTM Augmented、LSTM Universal、MLP Universal、MLP Augmented和OLS Unseen的股票等权QLIKE为0.154747、0.156413、0.159788、0.160385和0.506665。LSTM Augmented在15/16只股票上优于OLS Unseen，日度配对差-0.344926，DM p=0.0342，5日块bootstrap区间[-0.678930, -0.101115]。OLS均值受`001203.SZ`的QLIKE 4.937影响；去掉该股后OLS仍为0.211308，高于LSTM Augmented的0.154149。因果与回顾式截尾的LSTM Augmented QLIKE仅相差-0.000587，说明留出股截尾不驱动结论。但固定81市场RV仍保留冻结checkpoint对应的回顾式口径，且模型和四频率未齐，因此这仍是扩展pilot，不计入正式44单元完成度。
 
 ![Figure 9 模型输入敏感度](../../../artifacts/research_v3_author/reports_current/figures9_10/figure_9_model_sensitivity.png)
 
@@ -275,7 +275,7 @@ RU-TC未计算。原论文使用过去90日完整中位买卖价差模拟线性�
 | 池化与市场增强普遍改善 | 结果依赖模型和频率；MLP并未稳定受益 | 不支持“普遍” |
 | 神经网络优于线性与树模型 | 三个下一block冻结集合及Table 5均由LSTM领先 | 部分支持 |
 | 神经网络优势源于复杂交互 | Figure 10中LSTM/MLP交互强度仅0.74%/5.73%目标标准差 | 不支持强交互解释 |
-| 未见股票仍有效 | Table 4尚未做 | 不能判断 |
+| 未见股票仍有效 | 60分钟16股pilot中LSTM Augmented在15/16股优于OLS Unseen，因果截尾稳健 | 初步支持，尚非完整Table 4 |
 | Intraday2Daily优于传统日频模型 | LSTM有条件支持；HAR/OLS/LASSO/SHAR/HARQ不支持 | 条件性支持 |
 | 收盘时段对次日预测最重要 | 标准化OLS系数由开盘首段最大；60分钟LSTM去开盘恶化显著大于去收盘 | 不支持 |
 | 统计改善带来经济价值 | LSTM在Table 3/5的QLIKE与RU排序基本一致 | 支持无交易成本版本 |
@@ -313,7 +313,7 @@ RU-TC未计算。原论文使用过去90日完整中位买卖价差模拟线性�
 | Table 3 | [10m](../../../artifacts/research_v3_author/reports_current/horizon=10/REPORT.md) / [30m](../../../artifacts/research_v3_author/reports_current/horizon=30/REPORT.md) / [60m](../../../artifacts/research_v3_author/reports_current/horizon=60/REPORT.md) / [RU](../../../artifacts/research_v3_author/reports_current/table3_utility/REPORT.md) | 冻结61项 |
 | Figure 7 | [日频](../../../artifacts/research_v3_author/reports_current/figures7_8_daily/figure_7_daily.png) / [日内](../../../artifacts/research_v3_author/reports_current/commonality/figure_7_ols_monthly_delta_qlike.png) | 完成 |
 | Figure 8 | [日频](../../../artifacts/research_v3_author/reports_current/figures7_8_daily/figure_8_daily.png) / [三个日内频率](../../../artifacts/research_v3_author/reports_current/figure8_corrected/REPORT.md) | 完成 |
-| Table 4 | 无 | 未做 |
+| Table 4 | [60分钟16股扩展pilot](../../../artifacts/research_v3_author/table4_unseen_2021_expanded_60m/REPORT.md) | 扩展pilot完成，正式44单元0/44 |
 | Table 5 | [完整45项报告](../../../artifacts/research_v3_author/reports_current/intraday2daily_full/REPORT.md) | 冻结45项 |
 | Table 6 | [24项稳健性报告](../../../artifacts/research_v3_author/reports_current/nextday_robustness/REPORT.md) | 完成 |
 | Figure 9-10 | [图、CSV与可复算说明](../../../artifacts/research_v3_author/reports_current/figures9_10/REPORT.md) | 已用现有模型完成，无重训 |

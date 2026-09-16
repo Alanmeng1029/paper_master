@@ -20,7 +20,7 @@
 |---|---:|---:|---:|---|
 | Table 3 Panel A：下一block/日频主模型 | 68 | 61 | 89.7% | 10分钟13项；30分钟16项；60分钟16项；日频16项 |
 | Table 3 Panel B：RU | 68 | 61 | 89.7% | 已完成单元均按Eq. (21)复算并独立验收 |
-| Table 4 Panel A：未见股票迁移 | 44 | 0 | 0% | 旧V2留出实验不属于严格固定81外部迁移 |
+| Table 4 Panel A：未见股票迁移 | 44 | 0 | 0% | 已有60分钟16股扩展pilot，但模型不全、频率不全且固定81市场序列仍沿用主线口径 |
 | Table 4 Panel B：RU | 44 | 0 | 0% | 依赖迁移预测 |
 | Table 5 Panel A：Intraday2Daily主模型 | 48 | 45 | 93.8% | 仅三个无可核验入口的Augmented LASSO单元留空 |
 | Table 5 Panel B：RU | 48 | 45 | 93.8% | 45个已定义单元完成；三项Augmented LASSO随Panel A留空 |
@@ -93,7 +93,7 @@ Table 3仍有以下面板缺口：
 |---|---|---|
 | Figure 9 OLS/MLP/LSTM敏感度 | ✅ | 60分钟Augmented五窗现有权重；LSTM对个股通道敏感度91.4%，当日四时段合计57.0% |
 | Figure 10 个股RV×市场RV交互 | ✅ | 部分依赖与差分中的差分已完成；OLS为0，LSTM/MLP约0.74%/5.73%目标标准差，不支持强交互 |
-| 神经网络不是过拟合的机制证据 | 🟡 | Figure 9–10与Figure 12核心消融已补，但未见股票迁移仍缺，不能作可推广机制的强声明 |
+| 神经网络不是过拟合的机制证据 | 🟡 | Figure 9–10、Figure 12与60分钟16股迁移pilot均支持可推广性，但Table 4完整模型和四频率仍缺 |
 
 ## Table 4：未见股票迁移
 
@@ -101,17 +101,17 @@ Table 3仍有以下面板缺口：
 
 | 内容 | 当前状态 | 说明 |
 |---|---|---|
-| 固定81外训练/测试股票名单 | 🟡 | 已按2021--2023信息冻结5只2021年上市股票作60分钟pilot；正式扩样名单尚未冻结 |
-| 无泄漏预处理 | ❌ | 留出股不得进入训练、早停、调参或标准化统计；需另存预处理版本 |
-| OLS Unseen基准 | 🟡 | 5只股票、三个后期窗口的60分钟pilot已生产；正式扩样未做 |
-| Universal/Augmented迁移 | 🟡 | 60分钟MLP/LSTM四项pilot已直接复用checkpoint，未重训pooled模型 |
-| MSE/QLIKE、MCS | 🟡 | pilot已完成QLIKE、log MSE、DM和块bootstrap；正式MCS依赖扩样 |
+| 固定81外训练/测试股票名单 | 🟡 | 已仅按2021--2023信息冻结16只2021年上市股票，规模与原文Table 4一致，但不是原文美股名单 |
+| 无泄漏预处理 | 🟡 | 已补每个测试窗之前历史估计的留出股RV/收益率截尾；固定81市场RV仍保留冻结checkpoint对应的回顾式口径 |
+| OLS Unseen基准 | 🟡 | 16只股票、三个后期窗口的60分钟结果已生产 |
+| Universal/Augmented迁移 | 🟡 | 60分钟MLP/LSTM四项已直接复用checkpoint，未重训pooled模型 |
+| MSE/QLIKE、MCS | 🟡 | 16股pilot已完成QLIKE、log MSE、DM、块bootstrap、中位数与leave-one-stock-out诊断；正式MCS尚未做 |
 | RU | ❌ | 依赖上述预测 |
 | RU-TC | ⛔ | 缺bid/ask |
 
 仓库中的旧V2哈希留出及`run_unseen_stock_e3.py`不满足当前“训练81只、池外真实未见股票、严格无泄漏预处理”的定义，不能计入Table 4。
 
-当前pilot位于`table4_unseen_pilot_2021/`：LSTM Augmented QLIKE为0.142280，OLS Unseen为0.196680；改善覆盖5/5只股票，但回顾式截尾限制尚未消除，因此仍不计入正式44单元完成度。
+当前16股扩展pilot位于`table4_unseen_2021_expanded_60m/`。因果留出股截尾口径下，LSTM Augmented、LSTM Universal、MLP Universal、MLP Augmented和OLS Unseen的股票等权QLIKE分别为0.154747、0.156413、0.159788、0.160385和0.506665。LSTM Augmented在15/16只股票胜出；其相对OLS的日度配对差为-0.344926，DM p=0.0342。OLS均值受`001203.SZ`的极端QLIKE 4.937影响，剔除该股后仍为0.211308，高于LSTM Augmented的0.154149。因频率和模型尚未齐全、市场RV口径仍不是全流程严格PIT，仍不计入正式44单元完成度。
 
 ## Table 5：Intraday2Daily主模型
 
@@ -187,7 +187,7 @@ Table 5现已完成45/48个统计损失单元。XGBoost九项、MLP六项和LSTM
 | Figure 8 | 共同性五分位 | ✅ | 日频与三个日内面板均完成 |
 | Figure 9 | 敏感度 | ✅ | 60分钟Augmented OLS/MLP/LSTM五窗，使用现有权重 |
 | Figure 10 | 交互 | ✅ | OLS/MLP/LSTM部分依赖与差分中的差分完成 |
-| Table 4 | 未见股票 | ❌ | 未做 |
+| Table 4 | 未见股票 | 🧪 | 60分钟16股MLP/LSTM/OLS扩展pilot完成，完整模型与四频率未做 |
 | Figure 11 | Intraday2Daily概念示意 | ➖ | 非实证实验，可在写作时重绘 |
 | Table 5 | Intraday2Daily主矩阵 | 🟡 | Panel A与无交易成本RU均为45/48；三项Augmented LASSO留空；RU-TC不可得 |
 | Table 6 | SHAR/HARQ | 🟡 | Panel A、MCS和无交易成本RU均完成；RU-TC因缺bid/ask不可得 |
