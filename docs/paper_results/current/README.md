@@ -4,7 +4,7 @@
 
 ## 可引用结果
 
-[结果总览](RESULTS_SUMMARY.md)是当前数字与结论的首要入口。主比较集合已冻结：10分钟下一block XGBoost停止测试，Augmented LASSO因无可核验作者入口保持空白，不再作为活动待办。
+[全部实验综合报告](ALL_EXPERIMENT_REPORT.md)是当前论文写作的首要入口；[结果总览](RESULTS_SUMMARY.md)保留为精简版。主比较集合已冻结：10分钟下一block XGBoost停止测试，Augmented LASSO因无可核验作者入口保持空白，不再作为活动待办。
 
 | 频率 | 候选 | 共同样本 | 最低QLIKE | 报告 |
 |---|---:|---:|---:|---|
@@ -15,6 +15,7 @@
 ## 目录
 
 - [FIGURES.md](FIGURES.md)：论文图表、表格、SVG/PNG 和引用边界。
+- [ALL_EXPERIMENT_REPORT.md](ALL_EXPERIMENT_REPORT.md)：按原论文Table 1-6、Figure 1-12与附录结构合并的全部实验报告。
 - [RESULTS_SUMMARY.md](RESULTS_SUMMARY.md)：Table 3/5/6完成度、最优模型和当前可写结论。
 - [ORIGINAL_PAPER_COMPARISON.md](ORIGINAL_PAPER_COMPARISON.md)：原论文结论逐项支持度与可写边界。
 - [STATUS.md](STATUS.md)：完成度、运行状态和下一阶段。
