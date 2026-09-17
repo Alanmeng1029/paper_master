@@ -1,0 +1,189 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.15cm,headheight=23pt]{geometry}
+\usepackage{fontspec}
+\usepackage{xeCJK}
+\usepackage[table]{xcolor}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{caption}
+\usepackage{hyperref}
+\usepackage{microtype}
+
+\setmainfont{Times New Roman}
+\setsansfont{Arial}
+\setCJKmainfont{Songti SC}
+\setCJKsansfont{PingFang SC}
+\newCJKfontfamily\cjkhei{PingFang SC}
+
+\definecolor{navy}{HTML}{17365D}
+\definecolor{bluegray}{HTML}{EAF1F8}
+\definecolor{midgray}{HTML}{666666}
+\definecolor{linegray}{HTML}{D9D9D9}
+
+\hypersetup{colorlinks=true,linkcolor=navy,urlcolor=navy}
+\graphicspath{{../artifacts/research_v3_author/paper_results_detailed/}}
+\captionsetup{font=small,labelfont=bf,labelsep=quad}
+\setlist[itemize]{leftmargin=1.6em,itemsep=0.25em,topsep=0.35em}
+\setlength{\parindent}{2em}
+\setlength{\parskip}{0.25em}
+\renewcommand{\arraystretch}{1.28}
+
+\titleformat{\section}
+  {\Large\bfseries\cjkhei\color{black}}
+  {\thesection}{0.65em}{}
+\titleformat{\subsection}
+  {\large\bfseries\cjkhei\color{black}}
+  {\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.0em}{0.55em}
+\titlespacing*{\subsection}{0pt}{0.8em}{0.35em}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{midgray}A股日内已实现波动率研究}
+\fancyhead[R]{\small\color{midgray}导师沟通版}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{linegray}\leaders\hrule height \headrulewidth\hfill}}
+
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcommand{\thead}[1]{\textcolor{white}{\bfseries\cjkhei #1}}
+
+\begin{document}
+
+\begin{titlepage}
+  \thispagestyle{empty}
+  \vspace*{2.3cm}
+  \begin{center}
+    {\fontsize{24}{31}\selectfont\bfseries\cjkhei A股日内已实现波动率研究进展汇报\par}
+    \vspace{0.55cm}
+    {\Large\cjkhei 导师沟通版\par}
+    \vspace{1.1cm}
+    {\large 固定81只A股\quad 2018年1月至2026年8月\par}
+    \vspace{0.25cm}
+    {\large 2026年9月17日\par}
+  \end{center}
+
+  \vspace{1.6cm}
+  \section*{汇报摘要}
+  原论文主线复现的 baseline 已基本完成。目前已形成固定81股样本下的共同性、四频率主预测、Intraday2Daily、神经网络机制、未见股票 pilot、SHAR/HARQ 稳健性及开收盘重训消融结果。
+
+  当前最稳定的发现是：A股日内RV共同性显著高于日频；LSTM在冻结候选中整体领先，但MLP与XGBoost在30/60分钟非常接近；A股开盘信息的预测价值明显高于收盘；Universal与Augmented并非在所有模型和频率上稳定有效。
+
+  \subsection*{希望与导师确认的三个问题}
+  \begin{itemize}
+    \item 主线是否按当前边界收口：不再补跑10分钟XGBoost，Augmented LASSO在无可核验入口时保持缺行。
+    \item 后续是否优先完成停复牌/zero-history样本资格敏感性，再扩展Table 4多频率未见股票实验。
+    \item point-in-time动态股票池应作为正文必做稳健性，还是作为篇幅允许时的扩展。
+  \end{itemize}
+\end{titlepage}
+
+\section{已完成实验}
+
+\small
+\rowcolors{2}{white}{bluegray}
+\begin{tabularx}{\textwidth}{C{2.6cm} C{2.1cm} Y}
+  \rowcolor{navy}
+  \thead{模块} & \thead{状态} & \thead{覆盖范围} \\
+  数据与样本 & 已完成 & 2018-01-02至2026-08-28，固定81只、27个行业；Rust/Python特征逐键核验通过。 \\
+  共同性 & 已完成 & 10/30/60分钟及日频，104个月；完成时间序列和时段分析。 \\
+  主预测 & 基本完成 & HAR、OLS、LASSO、SARIMA、MLP、LSTM已覆盖四频率；XGBoost已覆盖日频与30/60分钟。 \\
+  模型机制 & 已完成 & MLP/LSTM敏感度、个股RV与市场RV交互、开收盘重训消融。 \\
+  Intraday2Daily & 已完成 & 10/30/60分钟，共45个已定义候选。 \\
+  SHAR/HARQ & 已完成 & 24/24项稳健性配置已完成。 \\
+  未见股票 & Pilot完成 & 60分钟、16只池外股票；尚待扩展至10/30分钟与日频。 \\
+  极端值 & 已审计 & 已区分停复牌/锁价数据边界与真实模型外推失败。 \\
+\end{tabularx}
+\normalsize
+
+\section{核心结果}
+
+\small
+\rowcolors{2}{white}{bluegray}
+\begin{tabularx}{\textwidth}{C{2.45cm} Y Y}
+  \rowcolor{navy}
+  \thead{问题} & \thead{主要证据} & \thead{当前解读} \\
+  日内共同性 & 10/30/60分钟月均调整R$^2$为0.448/0.519/0.529，日频为0.243。 & 日内共同性更强且更稳定。 \\
+  主预测 & 10分钟LSTM Universal最优；30/60分钟和日频LSTM Augmented最优。 & LSTM领先冻结候选，但30/60分钟MLP/XGBoost很接近。 \\
+  市场信息增益 & Universal/Augmented收益随模型、频率和月份改变。 & 不能宣称池化或市场特征普遍有效。 \\
+  交互机制 & MLP和LSTM交互强度约为目标标准差的5.73\% 和0.74\%。 & LSTM优势不主要来自强个股-市场交互。 \\
+  未见股票 & 60分钟16股pilot中LSTM Augmented QLIKE=0.154747。 & 初步支持模型迁移，但尚非完整Table 4复现。 \\
+  Intraday2Daily & 最低QLIKE=0.108330（60分钟LSTM Augmented）。 & 三个日内频率均由LSTM领先。 \\
+  开盘与收盘 & 移除开盘/收盘后QLIKE分别恶化0.008358/0.002327。 & 开盘增量价值约为收盘的3.6倍。 \\
+\end{tabularx}
+\normalsize
+
+\clearpage
+\section{A股日内结构与共同性}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.91\textwidth]{figure_03_diurnal_log_rv.png}
+  \caption{30分钟日内log RV形状}
+\end{figure}
+
+日内波动率在开盘时最高，随后回落，收盘没有恢复到开盘水平。这一形态不支持直接照搬原论文美股的 reverse-J 描述。
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.91\textwidth]{figure_04_monthly_commonality.png}
+  \caption{2018至2026年月度共同性}
+\end{figure}
+
+10、30、60分钟的月均调整R$^2$分别为0.448、0.519和0.529，明显高于日频0.243；日频月度波动也更大。因此，“日内共同性更强且更稳定”是目前最清晰的主线结论。
+
+\clearpage
+\section{开盘信息与模型机制}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.93\textwidth]{figure_12_time_of_day_value.png}
+  \caption{时段系数与LSTM开收盘重训消融}
+\end{figure}
+
+OLS标准化系数和LSTM重训消融指向同一结论：开盘比收盘更有增量预测价值。移除开盘和收盘后，QLIKE分别恶化0.008358和0.002327，前者约为后者的3.6倍。
+
+机制检验显示，MLP的个股RV与市场RV交互强度约为目标训练标准差的5.73\%，LSTM仅约0.74\%。因此，不能把LSTM的预测优势简单归因于强个股-市场交互。
+
+\section{极端值与结果边界}
+
+\begin{itemize}
+  \item 2020年2月3日的大量零RV主要反映延长休市后的锁价状态和RV不含隔夜跳空的测量边界，不是数据文件损坏。
+  \item 600438.SH在2026年3月的极端损失与连续停牌后复牌有关；排除该股后，Figure 8的Q3 Aug-Single均值从+0.325变为-0.001。
+  \item 600030.SH在2024年10月的极端损失并非缺失数据，而是锁价后波动恢复时Single OLS的真实尾部外推失败。
+\end{itemize}
+
+当前不对QLIKE做事后winsorization，也不删除真实模型失败。图形仅对显示范围裁剪并标注原值，同时增加股票中位数；后续以停复牌/zero-history样本资格敏感性作为正式稳健性检验。
+
+\clearpage
+\section{后续工作建议}
+
+\subsection{第一优先级}
+\begin{itemize}
+  \item 完成停复牌/zero-history样本资格敏感性，评估是否改变Figure 7-8及Table 5-6主结论。
+  \item 将已验收的Figure 1-12、Table 1-6写入论文结果章，固定术语、符号与样本边界。
+\end{itemize}
+
+\subsection{第二优先级}
+\begin{itemize}
+  \item 将Table 4从60分钟16股pilot扩展至10/30分钟与日频，使未见股票迁移结论更完整。
+  \item 完成point-in-time动态股票池或池规模稳健性，回应固定81股样本的生存者偏差。
+\end{itemize}
+
+\subsection{明确不再追加的项目}
+\begin{itemize}
+  \item 10分钟XGBoost不再补跑；Augmented LASSO在无可核验入口前保持缺行。
+  \item RU-TC因缺少历史bid/ask无法严格复现，仅报告无交易成本RU。
+  \item GHAR/GNNHAR作为可选扩展，只在主文稳健性和写作完成后启动。
+\end{itemize}
+
+\section*{结果解读原则}
+本汇报所列数值是当前冻结样本和评估协议下的前期实验证据，用于证明论文研究设计可行并确定后续稳健性方向。除重训消融外，不将相关性或预测改善表述为因果效应。
+
+\end{document}

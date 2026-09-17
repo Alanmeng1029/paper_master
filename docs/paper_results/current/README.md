@@ -1,10 +1,10 @@
 # 当前论文结果包
 
-更新：2026-09-16。此目录是固定81、预测样本剔除当前与目标零RV的**唯一当前写作入口**。`../2026-09-13/` 和 `../2026-09-14_60m/` 是冻结历史快照，不应再作为当前进度说明。
+更新：2026-09-17。此目录是固定81、预测样本剔除当前与目标零RV的**唯一当前写作入口**。`../2026-09-13/` 和 `../2026-09-14_60m/` 是冻结历史快照，不应再作为当前进度说明。
 
 ## 可引用结果
 
-[全部实验综合报告](ALL_EXPERIMENT_REPORT.md)是当前论文写作的首要入口；[结果总览](RESULTS_SUMMARY.md)保留为精简版。主比较集合已冻结：10分钟下一block XGBoost停止测试，Augmented LASSO因无可核验作者入口保持空白，不再作为活动待办。
+[按论文Figure 1–12 / Table 1–6整理的详细图册](../../../artifacts/research_v3_author/paper_results_detailed/REPORT.md)是当前排版与逐图分析入口；[全部实验综合报告](ALL_EXPERIMENT_REPORT.md)保留完整实验审计，[结果总览](RESULTS_SUMMARY.md)保留为精简版。主比较集合已冻结：10分钟下一block XGBoost停止测试，Augmented LASSO因无可核验作者入口保持空白，不再作为活动待办。
 
 | 频率 | 候选 | 共同样本 | 最低QLIKE | 报告 |
 |---|---:|---:|---:|---|
@@ -14,6 +14,7 @@
 
 ## 目录
 
+- [详细图册](../../../artifacts/research_v3_author/paper_results_detailed/REPORT.md)：唯一Markdown报告，内嵌Table 1–6全文，并包含与原论文编号对齐的12张PNG/SVG图、真实时间轴、label、图例和逐项分析；CSV仅用于复算。
 - [FIGURES.md](FIGURES.md)：论文图表、表格、SVG/PNG 和引用边界。
 - [ALL_EXPERIMENT_REPORT.md](ALL_EXPERIMENT_REPORT.md)：按原论文Table 1-6、Figure 1-12与附录结构合并的全部实验报告。
 - [RESULTS_SUMMARY.md](RESULTS_SUMMARY.md)：Table 3/5/6完成度、最优模型和当前可写结论。

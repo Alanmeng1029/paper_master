@@ -1,6 +1,8 @@
 # 当前论文图表与图片索引
 
-更新：2026-09-16。PNG用于预览，SVG用于论文排版，CSV用于复算。正文只使用下表明确列出的“采用”版本；同名早期探索图不得替代corrected版本。
+更新：2026-09-17。PNG用于预览，SVG用于论文排版，CSV用于复算。正文优先使用[详细论文式图册](../../../artifacts/research_v3_author/paper_results_detailed/REPORT.md)中的统一重绘版本；下表旧路径继续保留用于底层审计与历史追溯。
+
+详细图册已经覆盖Figure 1–12与Table 1–6：日历图使用真实年月轴，日内图使用真实A股时段；Figure 1已修正为原论文定义的“return vs RV”，Figure 7/8统一为原论文的负值改善符号，Figure 6/11补齐方法示意图，Figure 12合并OLS系数与LSTM重训消融。Table 1–6全文统一内嵌在同一个`REPORT.md`中，不再拆分Markdown；图像和CSV分别用于排版与复算。
 
 ## 结果汇总图
 
