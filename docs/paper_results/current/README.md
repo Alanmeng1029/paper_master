@@ -27,6 +27,7 @@
 - [sources/](sources/)：与`figures/`相同的只读生产资产入口；机器可读数据和输入指纹按[FIGURES.md](FIGURES.md)定位。
 - [RESULTS_10MIN.md](RESULTS_10MIN.md)、[RESULTS_30MIN.md](RESULTS_30MIN.md)、[RESULTS_60MIN.md](RESULTS_60MIN.md)：频率级损失、DM 和 MCS 报告。
 - [RESULTS_NEXTDAY.md](RESULTS_NEXTDAY.md)：Daily2Daily 与 10/30/60分钟 Intraday2Daily 的同标签比较。
+- [RESULTS_INDUSTRY_POOLING.md](RESULTS_INDUSTRY_POOLING.md)：30分钟69股市场与行业增强OLS/LSTM的严格共同样本扩展。
 - `reports_current/table3_utility/`：Table 3已完成61项的无交易成本RU及独立复算。
 
 正文共同性按原文 Eq. (5)-(6)：个股 RV 水平对包含自身的同期固定池算术平均市场 RV 回归的 adjusted R²。旧 log-RV 产物仅保留作为探索历史。

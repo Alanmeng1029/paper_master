@@ -1,0 +1,3 @@
+[submodule "GNNHAR"]
+	path = GNNHAR
+	url = https://github.com/chaozhang-ox/GNNHAR.git

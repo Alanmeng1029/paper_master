@@ -1,6 +1,6 @@
 # 当前论文状态与下一步
 
-更新：2026-09-16。本文是当前工作台账；历史 V1/V2 方案只作为可追溯记录，不作为正式结果。
+更新：2026-09-17。本文是当前工作台账；历史 V1/V2 方案只作为可追溯记录，不作为正式结果。
 
 ## 已完成并可引用
 
@@ -31,11 +31,14 @@
 | Table 3新增基线 | 三频率SARIMA、30/60分钟XGBoost三方案和10/30/60分钟LSTM均已完成；当前61/68项 | `experiments_fixed81/` |
 | Table 3无交易成本RU | 已完成61/68项并经独立代数形式复算 | `reports_current/table3_utility/` |
 | Table 6经济价值 | SHAR/HARQ 24项已完成分任务MCS和无交易成本RU，并经独立复算 | `reports_current/nextday_robustness/` |
+| 30分钟行业池化扩展 | 69股、15行业；Industry Augmented OLS与LSTM五窗口完成，含严格共同样本、DM和MCS | `reports_current/industry_lstm_30m/` |
 
 当前30分钟已有16项候选，LSTM Augmented/Universal的股票等权QLIKE为0.207424/0.209150，低于MLP Universal的0.210893。
 60分钟现有16项候选，LSTM、XGBoost和SARIMA均已加入共同报告并重算DM/MCS/RU。LSTM Augmented的QLIKE为0.177562，当前最低。见[60分钟结果](RESULTS_60MIN.md)。
 
 10分钟现有13项候选并完成共同样本DM/MCS/RU。LSTM Universal QLIKE为0.311589，当前最低；LSTM Augmented和MLP Universal分别为0.314761/0.315139。SARIMA QLIKE为1269.629658，由极端低预测尾部主导，不具备竞争力。
+
+30分钟行业池化扩展使用69只非单例行业股票和592,783个共同预测键。Market/Industry LSTM Augmented的股票等权QLIKE为0.212756/0.214828，行业减市场的DM p=0.0131，5% MCS只保留Market LSTM Augmented；行业LSTM仍明显优于行业OLS。当前证据支持保留市场共同性主线，并把市场与行业变量的联合输入作为后续增量检验，而非直接用行业因子替代市场因子。见[行业池化结果](RESULTS_INDUSTRY_POOLING.md)。
 
 Fig. 5 证据不支持“收盘共同性最高”：10分钟收盘时段排 24/24，30分钟排 8/8，60分钟排 3/4。Fig. 8 中 Augmented 相对 Universal 在所有频率和五分位组均降低 QLIKE，但改善并未随共同性单调上升，因此不支持“市场增强的改善主要由更高共同性解释”。原 `reports_current/commonality/` 中的 Fig. 5/8 为探索性 log-RV/按月优先口径，已被上述两个 corrected 产物取代。
 

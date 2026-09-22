@@ -265,7 +265,20 @@ OLS Augmented的五窗标准化系数按`beta乘训练输入标准差`计算。�
 
 RU-TC未计算。原论文使用过去90日完整中位买卖价差模拟线性交易成本，而当前数据没有bid/ask；用成交价波动、手续费假设或固定点差替代会改变定义，因此不作伪复现。
 
-## 14. 与原论文核心结论的对照
+## 14. 行业共同信息扩展
+
+为检验市场共同因子能否被更细的行业共同信息替代，30分钟扩展保留固定81中行业至少含两只股票的69只股票，共15个行业。Industry Augmented对每只目标股票使用leave-one-out同行业平均log-RV，避免目标股票进入自身行业因子；OLS和LSTM均按五个正式滚动窗口训练，并在完全相同的592,783个预测键上与Market Augmented比较。
+
+| 模型 | 股票等权QLIKE | 股票等权log-MSE |
+|---|---:|---:|
+| Market LSTM Augmented | **0.212756** | **0.330654** |
+| Industry LSTM Augmented | 0.214828 | 0.340574 |
+| Market OLS Augmented | 0.314846 | 0.429022 |
+| Industry OLS Augmented | 0.317803 | 0.433539 |
+
+Industry LSTM相较Industry OLS将QLIKE降低约32.4%，但没有胜过Market LSTM。行业减市场LSTM的时点截面平均QLIKE差为0.001878，DM统计量2.481，双侧$p=0.0131$；5% MCS只保留Market LSTM。逐窗口上，行业LSTM在最后两个窗口方向改善，但前三个窗口的劣势更大。该结果支持继续以市场共同性为主线，并把“市场与行业信息联合输入后，行业是否仍有边际增益”作为下一项可证伪扩展。静态行业标签、单例行业剔除和两股票行业的单一同行变量限制了外推范围。完整口径与资产见[行业池化扩展结果](RESULTS_INDUSTRY_POOLING.md)。
+
+## 15. 与原论文核心结论的对照
 
 | 原论文核心结论 | A股证据 | 判定 |
 |---|---|---|
@@ -280,7 +293,7 @@ RU-TC未计算。原论文使用过去90日完整中位买卖价差模拟线性�
 | 收盘时段对次日预测最重要 | 标准化OLS系数由开盘首段最大；60分钟LSTM去开盘恶化显著大于去收盘 | 不支持 |
 | 统计改善带来经济价值 | LSTM在Table 3/5的QLIKE与RU排序基本一致 | 支持无交易成本版本 |
 
-## 15. 当前可写入论文的结论
+## 16. 当前可写入论文的结论
 
 1. 固定81 A股样本存在显著的日内波动共同性，且日内共同性显著强于日频、月度变化更稳定。
 2. A股不呈现原论文的收盘共同性峰值；开盘效应在共同性与次日OLS标准化系数中更突出。
@@ -289,8 +302,9 @@ RU-TC未计算。原论文使用过去90日完整中位买卖价差模拟线性�
 5. Intraday2Daily中，LSTM Augmented在三个频率同时取得最低QLIKE和最高无交易成本RU。
 6. 日内信息对LSTM尤其是Universal方案有条件增益，但对HAR、OLS、LASSO、SHAR和HARQ没有稳定帮助。
 7. 极端低估尾部会显著放大QLIKE并扭曲MCS解释，必须联合均值、中位数、P90、log MSE与RU报告。
+8. 行业分组下LSTM仍明显优于OLS，但静态行业平均没有替代全市场共同因子；69股共同样本中Market LSTM显著优于Industry LSTM。
 
-## 16. 仍不能写入论文的结论与未完成扩展
+## 17. 仍不能写入论文的结论与未完成扩展
 
 - 10分钟LSTM是否优于未测试的下一block XGBoost。
 - 神经网络优势是否来自特定非线性交互，而不是过拟合。
@@ -298,9 +312,10 @@ RU-TC未计算。原论文使用过去90日完整中位买卖价差模拟线性�
 - Figure 12的开盘优势是否可以从60分钟LSTM推广到10/30分钟和MLP。
 - 情绪、市场不确定性或消费者信心是否驱动A股共同性。
 - 多随机种子、网络层数与更新频率是否不改变当前结论。
+- 控制市场共同因子后，行业共同信息是否仍有独立预测增益。
 - 任何扣除真实交易成本后的RU-TC结论。
 
-## 17. 图表与复算资产索引
+## 18. 图表与复算资产索引
 
 | 原论文项目 | 当前资产 | 状态 |
 |---|---|---|
@@ -318,8 +333,9 @@ RU-TC未计算。原论文使用过去90日完整中位买卖价差模拟线性�
 | Table 6 | [24项稳健性报告](../../../artifacts/research_v3_author/reports_current/nextday_robustness/REPORT.md) | 完成 |
 | Figure 9-10 | [图、CSV与可复算说明](../../../artifacts/research_v3_author/reports_current/figures9_10/REPORT.md) | 已用现有模型完成，无重训 |
 | Figure 12 | [系数图](../../../artifacts/research_v3_author/reports_current/figure12_nextday_ols/figure_12_standardized_coefficients.png) / [重训消融图](../../../artifacts/research_v3_author/reports_current/figure12_lstm_ablation/figure_12_lstm_time_ablation.png) / [消融报告](../../../artifacts/research_v3_author/reports_current/figure12_lstm_ablation/REPORT.md) | 60分钟LSTM核心消融完成 |
+| 行业池化扩展 | [OLS/LSTM共同样本报告](../../../artifacts/research_v3_author/reports_current/industry_lstm_30m/REPORT.md) | 69股、15行业、五窗口完成 |
 
-## 18. 被合并的原始报告清单
+## 19. 被合并的原始报告清单
 
 以下报告的有效结论已经并入本文档；它们继续保留用于审计和机器复算：
 
@@ -334,7 +350,7 @@ RU-TC未计算。原论文使用过去90日完整中位买卖价差模拟线性�
 
 旧`commonality/figure_5_slot_commonality.*`和`figure_8_ols_commonality_quintiles.*`是探索口径，正文必须使用`slot_commonality_corrected/`与`figure8_corrected/`。冻结历史目录`docs/paper_results/2026-09-13/`和`2026-09-14_60m/`只用于追溯，不得与当前数字混用。
 
-## 19. 验收状态
+## 20. 验收状态
 
 - Table 3 RU：61项独立代数复算通过，最大差异9.09e-13。
 - Table 6：24项统计损失、RU、MCS及输入哈希独立验证通过，最大汇总差1.82e-12。

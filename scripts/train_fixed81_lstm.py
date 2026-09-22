@@ -27,7 +27,7 @@ def digest(path): return hashlib.sha256(path.read_bytes()).hexdigest()
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('--config',type=Path,default=Path('configs/author_v3_mlp_mps.yaml'))
-    p.add_argument('--scheme',choices=['universal','augmented'],required=True)
+    p.add_argument('--scheme',choices=['universal','augmented','industry-universal','industry-augmented'],required=True)
     p.add_argument('--horizon',type=int,choices=[10,30,60],default=30)
     p.add_argument('--max-stocks',type=int)
     p.add_argument('--max-windows',type=int)
@@ -74,7 +74,23 @@ def main():
     policy=cfg['zero_rv_policy']
     if policy!='origin-and-target' or manifest['config'].get('zero_flag')!='author_ffill_rv_equals_zero_before_clip_v1':
         raise ValueError('this baseline requires the confirmed zero flag contract')
-    codes=members[:args.max_stocks] if args.max_stocks else members
+    industry_mode=args.scheme.startswith('industry-')
+    augmented_mode=args.scheme.endswith('augmented')
+    if industry_mode and args.max_stocks is not None:
+        raise ValueError('industry schemes use the frozen 69-stock universe; max-stocks is not allowed')
+    if industry_mode:
+        industry_root=root/'industry_inputs'/f'horizon={horizon}'
+        industry_manifest=json.loads((industry_root/'manifest.json').read_text())
+        mapping=pl.read_parquet(industry_root/'members.parquet').sort('ts_code')
+        if industry_manifest.get('asset')!='fixed81_static_industry_loo_inputs_v1' or mapping.height!=69 or mapping['industry'].n_unique()!=15:
+            raise ValueError('wrong industry input identity')
+        codes=mapping['ts_code'].to_list()
+        group_pairs=[(row['industry'],row['ts_code']) for row in mapping.group_by('industry').agg(pl.col('ts_code').sort()).sort('industry').iter_rows(named=True)]
+        if min(len(group) for _,group in group_pairs)<2: raise ValueError('industry LSTM cannot include singleton groups')
+    else:
+        industry_root=None
+        codes=members[:args.max_stocks] if args.max_stocks else members
+        group_pairs=[('pooled',codes)]
     calendar_file=root/'reference/trading_calendar.parquet'
     calendar=pl.read_parquet(calendar_file).filter(pl.col('is_observed_market_day')).sort('trade_date')['trade_date'].to_list()
     all_windows=list(fitting_windows(len(calendar),int(cfg['initial_train_days']),int(cfg['update_days'])))
@@ -86,9 +102,9 @@ def main():
         window_specs=window_specs[:args.max_windows]
     epochs=args.max_epochs or int(cfg['lstm_epochs'])
     if epochs>int(cfg['lstm_epochs']): raise ValueError('pilot epoch cap cannot exceed formal specification')
-    width=20*bins*(2 if args.scheme=='augmented' else 1)
+    width=20*bins*(2 if augmented_mode else 1)
     columns=[f'f_{i:04}' for i in range(width)]
-    base_channels=2 if args.scheme=='augmented' else 1
+    base_channels=2 if augmented_mode else 1
     sequence_length=20*bins if args.sequence_layout=='block' else 20
     channels=base_channels if args.sequence_layout=='block' else bins*base_channels
     if sequence_length*channels != width: raise ValueError('LSTM layout does not preserve every feature')
@@ -97,8 +113,7 @@ def main():
         zero={c:pl.read_parquet(obs/f'stock={c}/observations.parquet',columns=['rv_zero_before_clip'])['rv_zero_before_clip'].to_numpy() for c in codes}
         row_counts=[]
         for wi,(start,end,_) in window_specs:
-            groups=[codes]
-            for group in groups:
+            for _,group in group_pairs:
                 n=sum(int((~zero[c][:-1] & ~zero[c][1:])[start*bins:(end-int(cfg['validation_days']))*bins].sum()) for c in group)
                 row_counts.append({'window':wi,'stocks':len(group),'training_rows':n})
         print({'model':'lstm','scheme':args.scheme,'horizon':horizon,'stocks':len(codes),'windows':len(window_specs),'width':width,
@@ -114,6 +129,10 @@ def main():
     inputs=[args.config.resolve(),Path(__file__).resolve(),binary,market,members_file,calendar_file,obs/'manifest.json',
             project.parent/'备选论文/Volatility Forecasting Markdown.md',*[project/'src/intraday_volatility'/s for s in sources],
             *[obs/f'stock={code}/observations.parquet' for code in members]]
+    if industry_mode:
+        inputs.extend([industry_root/'manifest.json',industry_root/'members.parquet',project/'src/intraday_volatility/fixed81_industry.py'])
+        if augmented_mode:
+            inputs.extend(industry_root/f'stock={code}/industry_loo_observations.parquet' for code in codes)
     hashes={str(p):digest(p) for p in inputs}
     identity={'hashes':hashes,'codes':codes,'scheme':args.scheme,'horizon':horizon,
               'windows':[window for _,window in window_specs],'window_indices':[wi for wi,_ in window_specs],
@@ -122,7 +141,8 @@ def main():
               'python':sys.version,'torch':str(torch.__version__),'numpy':np.__version__,'device':str(device),'cpu_fallback':False}
     # JSON round trip normalizes window tuples for strict resumed comparison.
     identity=json.loads(json.dumps(identity))
-    dest=args.output_root or root/'experiments_fixed81_lstm_mps'/f'horizon={horizon}/model=lstm/scheme={args.scheme}'
+    default_family='experiments_fixed81_industry_lstm' if industry_mode else 'experiments_fixed81_lstm_mps'
+    dest=args.output_root or root/default_family/f'horizon={horizon}/model=lstm/scheme={args.scheme}'
     if dest.exists():
         if not args.resume: raise ValueError('existing run requires explicit verified resume')
         verify_identity(json.loads((dest/'run.json').read_text()).get('identity'),identity)
@@ -143,20 +163,19 @@ def main():
             window_audits.append(complete); print({'window':window,'status':'reused_verified'},flush=True)
             continue
         before=time.perf_counter(); local_audits=[]; predictions=[]; models=[]
-        groups=[codes]
         with tempfile.TemporaryDirectory(prefix='fixed81-lstm-') as name:
             tmp=Path(name)
             def feature(code):
                 output=tmp/'feature.parquet'
+                market_input=(industry_root/f'stock={code}/industry_loo_observations.parquet') if industry_mode and augmented_mode else market
                 subprocess.run([str(binary),'--input',str(obs/f'stock={code}/observations.parquet'),
-                    '--market-input',str(market),'--output',str(output),'--horizon',str(horizon),'--model','mlp',
-                    '--scheme','augmented' if args.scheme=='augmented' else 'universal','--zero-policy',policy],check=True,capture_output=True)
+                    '--market-input',str(market_input),'--output',str(output),'--horizon',str(horizon),'--model','mlp',
+                    '--scheme','augmented' if augmented_mode else 'universal','--zero-policy',policy],check=True,capture_output=True)
                 frame=pl.read_parquet(output); output.unlink()
                 if sorted(c for c in frame.columns if c.startswith('f_'))!=columns: raise ValueError('wrong LSTM source feature order/width')
                 validate_features(frame,code,calendar,bins,columns)
                 return frame
-            for group in groups:
-                group_id=group[0] if args.scheme=='single' else 'pooled'
+            for group_id,group in group_pairs:
                 for code in group:
                     parts,audits=split_for_neural(feature(code),calendar,start,end,finish,bins,int(cfg['validation_days']))
                     local_audits.extend(dict(row,window=window) for row in audits)
@@ -211,6 +230,8 @@ def main():
     atomic_parquet(result,dest/'predictions.parquet'); atomic_json(window_audits,dest/'window_audit.json')
     atomic_json({'zero_rv_policy':policy,'splits':sample_audits},dest/'sample_audit.json')
     atomic_json({'model':'lstm','scheme':args.scheme,'horizon':horizon,'bounded':bounded,'fixed_members':len(codes),
+        'industries':len(group_pairs) if industry_mode else None,'excluded_singleton_stocks':12 if industry_mode else 0,
+        'industry_feature':'leave-one-out peer mean log_rv' if industry_mode and augmented_mode else None,
         'windows':len(window_specs),'window_indices':[wi for wi,_ in window_specs],
         'execution_batch_size':batch_size,'author_batch_size':int(cfg['batch_size']),
         'sequence_layout':args.sequence_layout,'sequence_length':sequence_length,'channels':channels,

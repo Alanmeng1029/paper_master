@@ -280,7 +280,8 @@ def main() -> None:
             before = time.perf_counter()
             parts_by_code = {}
             local_audits = []
-            for code in members:
+
+            def load_parts(code):
                 frame = pl.read_parquet(feature_paths[code])
                 if sorted(name for name in frame.columns if name.startswith("f_")) != columns:
                     raise ValueError("wrong XGBoost feature order or width")
@@ -294,15 +295,29 @@ def main() -> None:
                     bins,
                     int(config["validation_days"]),
                 )
-                parts_by_code[code] = parts
-                local_audits.extend({**row, "window": window_index} for row in audits)
+                return parts, [{**row, "window": window_index} for row in audits]
+
+            # A Single run has 81 independent models and never needs all stocks'
+            # expanded lag matrices resident together.  Stream each stock inside
+            # its worker; pooled schemes still require a shared cross-stock fit.
+            if args.scheme != "single":
+                for code in members:
+                    parts, audits = load_parts(code)
+                    parts_by_code[code] = parts
+                    local_audits.extend(audits)
 
             groups = [[code] for code in members] if args.scheme == "single" else [members]
             predictions = []
             models = []
             def train_group(group):
-                train = pl.concat([parts_by_code[code]["train"] for code in group])
-                validation = pl.concat([parts_by_code[code]["validation"] for code in group])
+                if args.scheme == "single":
+                    parts, group_audits = load_parts(group[0])
+                    group_parts = {group[0]: parts}
+                else:
+                    group_audits = []
+                    group_parts = parts_by_code
+                train = pl.concat([group_parts[code]["train"] for code in group])
+                validation = pl.concat([group_parts[code]["validation"] for code in group])
                 model, audit = fit_one(train, validation, columns, config, args.threads)
                 group_id = group[0] if args.scheme == "single" else "pooled"
                 model_path = window_root / "models" / f"{group_id}.json"
@@ -321,7 +336,7 @@ def main() -> None:
                     }
                 group_predictions = []
                 for code in group:
-                    test = parts_by_code[code]["test"]
+                    test = group_parts[code]["test"]
                     pred = model.predict(np.asarray(test.select(columns).to_numpy(), dtype=np.float32)).astype(np.float64)
                     if not np.isfinite(pred).all():
                         raise ValueError("nonfinite next-block XGBoost prediction")
@@ -338,7 +353,7 @@ def main() -> None:
                             pl.Series("prediction_log_rv", pred),
                         )
                     )
-                return model_entry, group_predictions
+                return model_entry, group_predictions, group_audits
 
             window_root.joinpath("models").mkdir(parents=True, exist_ok=True)
             if len(groups) > 1 and args.model_workers > 1:
@@ -346,9 +361,10 @@ def main() -> None:
                     trained = list(executor.map(train_group, groups))
             else:
                 trained = [train_group(group) for group in groups]
-            for model_entry, group_predictions in trained:
+            for model_entry, group_predictions, group_audits in trained:
                 models.append(model_entry)
                 predictions.extend(group_predictions)
+                local_audits.extend(group_audits)
             output = pl.concat(predictions).sort(["trade_date", "ts_code", "session", "time_block"])
             atomic_parquet(output, window_root / "predictions.parquet")
             atomic_json({"models": models}, window_root / "models.json")
