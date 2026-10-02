@@ -213,7 +213,7 @@ color(0pt)=(lower.bg); color(2pt)=(lower.bg); color(4pt)=(lower.bg)}
 \bottomrule\end{tabularx}
 \par\medskip
 
-\sourcenote{来源：开题报告1.2；完整书目信息见第16–17页。}
+\sourcenote{来源：开题报告1.2；完整书目信息见第17–18页。}
 \end{frame}
 
 % PAGE 4
@@ -253,7 +253,7 @@ color(0pt)=(lower.bg); color(2pt)=(lower.bg); color(4pt)=(lower.bg)}
 % PAGE 6
 \begin{frame}{研究目标、问题与假设}
 \small
-主任务为下一交易30分钟区间个股RV预测；10/60分钟作期限稳健性，行业信息与次日预测为后续扩展。
+双任务均已有实验：（1）下一交易区间RV预测（30分钟重点，10/60分钟对照）；（2）收盘后预测次日全天RV（Daily2Daily对Intraday2Daily）。行业信息为重点扩展设计。
 
 \begin{tabularx}{\textwidth}{YYY}\toprule
 \textbf{问题} & \textbf{对应假设} & \textbf{判断方式}\\
@@ -297,7 +297,9 @@ color(0pt)=(lower.bg); color(2pt)=(lower.bg); color(4pt)=(lower.bg)}
 \item
   收益在上午和下午各自计算，不拼接午休或隔夜跳变。
 \item
-  标签沿连续交易区间移动；30分钟指目标交易长度，跨午休或隔夜不等于30分钟自然时间。
+  区间任务：标签沿连续交易区间移动；30分钟指交易长度。
+\item
+  次日任务：收盘后用日频历史或当日及历史日内分段信息，预测下一交易日全天RV；同标签、同模型比较。
 \item
   样本资格只依赖原点已知信息；未来真实零目标保留并选择有定义的损失，缺失标签另报覆盖。
 \end{itemize}
@@ -351,11 +353,32 @@ Universal与Single须在同一模型族内比较，识别共享训练收益；Au
 \par\medskip
 
 
-保留模型专属特征和训练窗口差异，并说明实现来源。主线围绕少量核心配对，不以模型数量作为研究贡献；历史同一时段预测与Ridge列为拟补基准。
+MLP来自作者代码；LSTM与XGBoost来自原文附录，均已完成A股实验。次日任务另含HAR/SHAR/HARQ与日频ARIMA基准。
+
+拟拓展：GNNHAR关系建模（已收集论文/代码，未完成A股实验），比较行业图与历史估计图；固定输入、预算及时间切分，做无图/线性图/非线性图消融。历史同一时段预测与Ridge仍为拟补基准。
 \sourcenote{历史同一时段预测与Ridge为拟补基准；各模型实现来源单独审计。}
 \end{frame}
 
 % PAGE 12
+\begin{frame}{行业扩展------分别识别信息与共享范围}
+\small
+已完成：69股、15行业的市场池化与行业池化比较；行业方案同时改变训练池和输入，属于整体方案对照。
+
+\begin{tabularx}{\textwidth}{YYY}\toprule
+\textbf{拟开展的固定池对照} & \textbf{输入} & \textbf{要检验的价值}\\
+\midrule
+A & 个股历史 & 自身基准\\
+B & 个股＋市场历史 & B−A：市场通道\\
+C & 个股＋LOO行业历史 & C−A：行业通道\\
+D & 个股＋市场＋LOO行业 & D−B：控制市场后的行业增量\\
+\bottomrule\end{tabularx}
+\par\medskip
+
+
+A---D保持同训练池、模型、窗口、评价键；以上减号表示方案对比，损失改善统一用基准减扩展。分行业单独训练另检验参数共享范围。GNNHAR为结构化关系候选，尚未完成实验。
+\end{frame}
+
+% PAGE 13
 \begin{frame}{技术路线与样本外协议}
 \small
 数据与交易时点 → 区间目标和历史特征 → 共同性净化 → 时间顺序训练/验证/测试 → 配对评价 → 异质性与稳健性。
@@ -373,7 +396,7 @@ Universal与Single须在同一模型族内比较，识别共享训练收益；Au
 \end{itemize}
 \end{frame}
 
-% PAGE 13
+% PAGE 14
 \begin{frame}{统计评价------效应量、损失与不确定性}
 \small
 \[L_Q(V,\widehat V)=V/\widehat V-\log(V/\widehat V)-1;\qquad \Delta=\overline L_U-\overline L_A.\]
@@ -394,7 +417,7 @@ Universal与Single须在同一模型族内比较，识别共享训练收益；Au
 \sourcenote{依据：Patton（2011）；Diebold与Mariano（1995）；Hansen等（2011）。}
 \end{frame}
 
-% PAGE 14
+% PAGE 15
 \begin{frame}{研究内容三------异质性与稳健性}
 \small
 \begin{tabularx}{\textwidth}{YYY}\toprule
@@ -411,26 +434,29 @@ Universal与Single须在同一模型族内比较，识别共享训练收益；Au
 行业小样本先作探索性描述。进一步检验行业信息时，保持训练池和模型一致，分别改变市场与行业输入，区别信息增量与分组训练效应。
 \end{frame}
 
-% PAGE 15
+% PAGE 16
 \begin{frame}{预期贡献、可行性与研究难点}
 \small
-预期贡献：A股外部有效性证据；区分参数共享和新增输入；量化样本、时间和目标处理对结论的影响。
-
-实施基础：已有分钟数据、特征程序、预测产物和评价框架，后续可以针对关键缺口推进。
-
-\begin{tabularx}{\textwidth}{YY}\toprule
-\textbf{难点} & \textbf{应对}\\
+\begin{tabularx}{\textwidth}{YYY}\toprule
+\textbf{贡献方向} & \textbf{已有证据} & \textbf{下一步深化}\\
 \midrule
-固定池代表性和共同周期混合 & 历史选池、LOO与去季节化\\
-低波动目标变换与极端损失 & 原始目标复算、下界敏感性、透明基准\\
-反复查看测试集与训练随机性 & 预先固定核心比较；区分探索性；必要时配对种子\\
+A股时间结构与双任务 & 日内/次日比较，开收盘重训消融 & 检验跨窗与目标口径稳健性\\
+行业信息与共享范围 & 69股、15行业池化对照 & 固定训练池的四通道识别\\
+结构化深度学习 & MLP/LSTM已完成；GNNHAR为候选 & 关系通道适配与消融，尚未完成\\
+评价可信性 & 截尾、零目标、历史池敏感性 & 冻结规则后在未接触时期验证\\
 \bottomrule\end{tabularx}
 \par\medskip
 
+
+前两项突出论文问题和实证发现；模型采用与A股适配需与原创算法区别。
+
+实施基础：已有分钟数据、特征程序、预测产物和评价框架，后续可以针对关键缺口推进。
+
+主要难点：行业样本小且标签静态；训练池与信息通道混合；目标尾部与反复查看测试集。对应采用固定池配对、原始目标复算与预先冻结规则。
 \end{frame}
 \section{三、主要参考文献}
 
-% PAGE 16
+% PAGE 17
 \begin{frame}{主要参考文献：测量、模型与共同信息}
 \fontsize{8.5}{11.5}\selectfont
 {[}1{]} ANDERSEN T G, BOLLERSLEV T, DIEBOLD F X, EBENS H. The distribution of realized stock return volatility{[}J{]}. Journal of Financial Economics, 2001, 61(1):43-76. DOI: 10.1016/S0304-405X(01)00055-1.
@@ -444,7 +470,7 @@ Universal与Single须在同一模型族内比较，识别共享训练收益；Au
 {[}5{]} ZHANG C, ZHANG Y, CUCURINGU M, QIAN Z. Volatility forecasting with machine learning and intraday commonality{[}J{]}. Journal of Financial Econometrics, 2024, 22(2):492-530. DOI: 10.1093/jjfinec/nbad005.
 \end{frame}
 
-% PAGE 17
+% PAGE 18
 \begin{frame}{主要参考文献：中国市场与统计评价}
 \fontsize{8.5}{11.5}\selectfont
 {[}6{]} TAN Y, TAN Z, TANG Y, ZHANG Z. Functional volatility forecasting{[}J{]}. Journal of Forecasting, 2024, 43(8):3009-3034. DOI: 10.1002/for.3170.
@@ -456,10 +482,12 @@ Universal与Single须在同一模型族内比较，识别共享训练收益；Au
 {[}9{]} HANSEN P R, LUNDE A, NASON J M. The model confidence set{[}J{]}. Econometrica, 2011, 79(2):453-497. DOI: 10.3982/ECTA5771.
 
 {[}10{]} OUYANG R, YANG J, ZOU Y, SHI Y. Multi-scale and path signature-informed deep learning for intraday volatility forecasting{[}R/OL{]}. SSRN working paper, 2026, abstract ID: 6287198. 最近邻预印本，公开摘要已核对，全文细节待核对。
+
+{[}11{]} ZHANG, PU, CUCURINGU, DONG. Forecasting Realized Volatility with Spillover Effects: Perspectives from Graph Neural Networks{[}J{]}. International Journal of Forecasting, 2025, 41(2). 预印本：arXiv:2308.01419.
 \end{frame}
 \section{四、论文工作计划}
 
-% PAGE 18
+% PAGE 19
 \begin{frame}{论文工作计划}
 \small
 \renewcommand{\arraystretch}{1.10}
@@ -468,7 +496,7 @@ Universal与Single须在同一模型族内比较，识别共享训练收益；Au
 \midrule
 2026年10月 & 文献对照、范围与口径统一、数据来源 & 开题报告及固定研究方案\\
 10--11月 & 30分钟/日频LOO、去季节化、水平/对数对照、同时段基准 & 共同性结果与研究设计章\\
-11--12月 & 核心配对、Ridge/尾部、历史池同架构对照（按资源） & 主要结果章及中期材料\\
+11--12月 & 核心配对、行业四通道、次日稳健性；历史池/关系模型按资源补充 & 主要结果章及中期材料\\
 2027年1--2月 & 初稿、引用与图表核验、导师修改 & 完整论文初稿\\
 2027年3月 & 预答辩、修改、格式与复核材料 & 定稿和答辩材料\\
 \bottomrule\end{tabularx}
@@ -478,7 +506,7 @@ Universal与Single须在同一模型族内比较，识别共享训练收益；Au
 具体节点以学院通知为准。
 \end{frame}
 
-% PAGE 19
+% PAGE 20
 \begin{frame}{预期成果与论文结构}
 \small
 六章结构：绪论与文献综述；数据与研究设计；共同性测量；预测信息增量；异质性与稳健性；结论。
@@ -488,61 +516,66 @@ Universal与Single须在同一模型族内比较，识别共享训练收益；Au
 完成标准：研究问题得到可信回答，明确适用边界；允许``无稳定增益''成为结论。
 \end{frame}
 \section{五、已完成实验与初步结果}
-
-\begin{frame}{总体结果：市场增量对目标处理敏感}
-\begin{columns}[T]
-\begin{column}{0.55\textwidth}
-\includegraphics[width=\linewidth]{figures/result_01_overall.pdf}
-\end{column}
-\begin{column}{0.44\textwidth}
-\fontsize{8}{11}\selectfont
-\setlength{\tabcolsep}{3pt}\begin{tabular}{lll}\toprule
-方案 & 增量 & 95\%区间\\\midrule
-旧偏移 & +0.001631 & [-0.000894, +0.003782]\\
-分位数偏移 & +0.000271 & [-0.001134, +0.001728]\\
-\bottomrule\end{tabular}
-\par\vspace{0.25cm}
-已完成：五窗LSTM、训练期截尾、零目标补推断与偏移敏感性。\par 两方案区间均跨零，尚不能认定市场历史具有稳定增益。
+\begin{frame}{已有结果一：下一30分钟主模型比较}
+\begin{columns}[T]\begin{column}{0.54\textwidth}
+\includegraphics[width=\linewidth]{figures/main_01_block.pdf}
+\end{column}\begin{column}{0.45\textwidth}\fontsize{8.5}{11.5}\selectfont\setlength{\tabcolsep}{3pt}
+\begin{tabular}{ll}\toprule
+模型/方案 & QLIKE\\\midrule
+LSTM A & 0.207424\\
+LSTM U & 0.209150\\
+MLP U & 0.210893\\
+MLP A & 0.211596\\
+XGBOOST U & 0.211718\\
+XGBOOST A & 0.212308\\
+\bottomrule\end{tabular}\par\medskip
+冻结候选中LSTM A最低；U为跨股共享，A为额外加入市场历史。\par LSTM的市场增量为0.209150减0.207424，约0.001726。
 \end{column}\end{columns}
-\sourcenote{81股，1,081日，696,861个原始可观测目标（含883个补评零目标）。增量＝Universal减Augmented的原始目标分数，股票等权，正值更好。5日日期块，5,000次重采样。}
+\sourcenote{下一30分钟任务：81股，696,314个共同预测键；原冻结标签/资格。U：Universal；A：Augmented。排名只对应已测试候选，不代表普遍显著胜出。}
 \end{frame}
-\begin{frame}{时间稳定性：增益方向随窗口变化}
-\begin{columns}[T]
-\begin{column}{0.55\textwidth}
-\includegraphics[width=\linewidth]{figures/result_02_windows.pdf}
-\end{column}
-\begin{column}{0.44\textwidth}
-\fontsize{8}{11}\selectfont
-\setlength{\tabcolsep}{3pt}\begin{tabular}{lll}\toprule
-窗口 & 旧偏移 & 分位数偏移\\\midrule
-1 & +0.000512 & +0.001192\\
-2 & +0.009774 & +0.007948\\
-3 & -0.003563 & -0.003426\\
-4 & -0.000498 & -0.003983\\
-5 & +0.002718 & -0.001916\\
-\bottomrule\end{tabular}
-\par\vspace{0.25cm}
-旧偏移3/5窗口为正；分位数偏移2/5窗口为正。\par 合并均值不能代替跨时期稳定性证据。
+\begin{frame}{已有结果二：日内信息能否改善次日预测}
+\begin{columns}[T]\begin{column}{0.54\textwidth}
+\includegraphics[width=\linewidth]{figures/main_02_daily.pdf}
+\end{column}\begin{column}{0.45\textwidth}\fontsize{8.5}{11.5}\selectfont\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lll}\toprule
+输入 & LSTM U & LSTM A\\\midrule
+日频 & 0.113118 & 0.110451\\
+日内10分钟 & 0.112571 & 0.111124\\
+日内30分钟 & 0.110698 & 0.109556\\
+日内60分钟 & 0.109776 & 0.108330\\
+\bottomrule\end{tabular}\par\medskip
+每日收盘后预测下一交易日全天RV。\par 60分钟日内输入的LSTM A优于日频同方案；10分钟A略差。增益依赖频率与方案。
 \end{column}\end{columns}
-\sourcenote{与上一页使用同一完整评价资格；真实零目标使用有定义的原始目标分数。图表来自window\_score.csv。}
+\sourcenote{81股、87,388个共同次日预测键；冻结协议。图中为LSTM同模型对照。完整非线性结果另含MLP/XGBoost共24项；显著性按配对检验分别报告。}
 \end{frame}
-\begin{frame}{流动性异质性：为后续检验提供方向}
-\begin{columns}[T]
-\begin{column}{0.55\textwidth}
-\includegraphics[width=\linewidth]{figures/result_03_liquidity.pdf}
-\end{column}
-\begin{column}{0.44\textwidth}
-\fontsize{8}{11}\selectfont
-\setlength{\tabcolsep}{3pt}\begin{tabular}{lll}\toprule
-池内组别 & 旧偏移 & 分位数偏移\\\midrule
-高组 & +0.003331 & +0.002559\\
-中组 & +0.001548 & -0.000445\\
-低组 & +0.000012 & -0.001303\\
-\bottomrule\end{tabular}
-\par\vspace{0.25cm}
-高流动性组点估计较高，中低组更敏感。\par 后续：冻结协议、共同性净化、历史池同架构对照与未接触时期验证。
+\begin{frame}{已有结果三：开盘与收盘信息的预测价值}
+\begin{columns}[T]\begin{column}{0.54\textwidth}
+\includegraphics[width=\linewidth]{figures/main_03_ablation.pdf}
+\end{column}\begin{column}{0.45\textwidth}\fontsize{8.5}{11.5}\selectfont\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lll}\toprule
+重训消融 & QLIKE & 较完整模型\\\midrule
+移除开盘 & 0.116688 & +0.008358\\
+移除收盘 & 0.110657 & +0.002327\\
+移除午后首段 & 0.109766 & +0.001436\\
+\bottomrule\end{tabular}\par\medskip
+完整60分钟LSTM A：QLIKE=0.108330。\par 移除开盘后重新训练，损失恶化最大；为A股日内时间结构提供证据。
 \end{column}\end{columns}
-\sourcenote{固定81股内探索性分组；误差线为5日日期块95\%区间。偏移设计发生在查看测试结果之后，不代表全A股或因果效应。来源：group\_ci.csv。}
+\sourcenote{同一87,388个次日评价键。开盘与收盘移除的配对差之5日块95\%区间：[0.004393, 0.008241]。结论限于该任务、架构与冻结协议；不推断市场机制因果。}
+\end{frame}
+\begin{frame}{已有结果四：行业池化与模型差异}
+\begin{columns}[T]\begin{column}{0.54\textwidth}
+\includegraphics[width=\linewidth]{figures/main_04_industry.pdf}
+\end{column}\begin{column}{0.45\textwidth}\fontsize{8.5}{11.5}\selectfont\setlength{\tabcolsep}{3pt}
+\begin{tabular}{ll}\toprule
+完整方案 & QLIKE\\\midrule
+市场 LSTM & 0.212756\\
+行业 LSTM & 0.214828\\
+市场 OLS & 0.314846\\
+行业 OLS & 0.317803\\
+\bottomrule\end{tabular}\par\medskip
+行业LSTM优于行业OLS；市场LSTM整体优于行业LSTM。\par 当前同时改变训练池和输入，后续以固定池四通道对照识别行业净增量。
+\end{column}\end{columns}
+\sourcenote{69股、15个非单例行业、592,783个共同区间键；静态行业标签。股票等权QLIKE差为0.002073；DM时点平均差0.001878（p=0.0131）权重不同，不混作同一效应量。}
 \end{frame}
 
 \end{document}

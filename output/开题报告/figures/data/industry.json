@@ -1,0 +1,30 @@
+[
+  {
+    "candidate": "market_lstm_augmented",
+    "rows": 592783,
+    "stocks": 69,
+    "stock_equal_qlike": 0.21275559006897699,
+    "stock_equal_log_mse": 0.3306536986911639
+  },
+  {
+    "candidate": "industry_lstm_augmented",
+    "rows": 592783,
+    "stocks": 69,
+    "stock_equal_qlike": 0.2148281545480384,
+    "stock_equal_log_mse": 0.34057377114049653
+  },
+  {
+    "candidate": "market_ols_augmented",
+    "rows": 592783,
+    "stocks": 69,
+    "stock_equal_qlike": 0.31484595304367063,
+    "stock_equal_log_mse": 0.42902231506313376
+  },
+  {
+    "candidate": "industry_ols_augmented",
+    "rows": 592783,
+    "stocks": 69,
+    "stock_equal_qlike": 0.31780337086178456,
+    "stock_equal_log_mse": 0.43353886954826926
+  }
+]

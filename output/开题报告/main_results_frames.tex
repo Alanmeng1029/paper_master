@@ -1,0 +1,61 @@
+\begin{frame}{已有结果一：下一30分钟主模型比较}
+\begin{columns}[T]\begin{column}{0.54\textwidth}
+\includegraphics[width=\linewidth]{figures/main_01_block.pdf}
+\end{column}\begin{column}{0.45\textwidth}\fontsize{8.5}{11.5}\selectfont\setlength{\tabcolsep}{3pt}
+\begin{tabular}{ll}\toprule
+模型/方案 & QLIKE\\\midrule
+LSTM A & 0.207424\\
+LSTM U & 0.209150\\
+MLP U & 0.210893\\
+MLP A & 0.211596\\
+XGBOOST U & 0.211718\\
+XGBOOST A & 0.212308\\
+\bottomrule\end{tabular}\par\medskip
+冻结候选中LSTM A最低；U为跨股共享，A为额外加入市场历史。\par LSTM的市场增量为0.209150减0.207424，约0.001726。
+\end{column}\end{columns}
+\sourcenote{下一30分钟任务：81股，696,314个共同预测键；原冻结标签/资格。U：Universal；A：Augmented。排名只对应已测试候选，不代表普遍显著胜出。}
+\end{frame}
+\begin{frame}{已有结果二：日内信息能否改善次日预测}
+\begin{columns}[T]\begin{column}{0.54\textwidth}
+\includegraphics[width=\linewidth]{figures/main_02_daily.pdf}
+\end{column}\begin{column}{0.45\textwidth}\fontsize{8.5}{11.5}\selectfont\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lll}\toprule
+输入 & LSTM U & LSTM A\\\midrule
+日频 & 0.113118 & 0.110451\\
+日内10分钟 & 0.112571 & 0.111124\\
+日内30分钟 & 0.110698 & 0.109556\\
+日内60分钟 & 0.109776 & 0.108330\\
+\bottomrule\end{tabular}\par\medskip
+每日收盘后预测下一交易日全天RV。\par 60分钟日内输入的LSTM A优于日频同方案；10分钟A略差。增益依赖频率与方案。
+\end{column}\end{columns}
+\sourcenote{81股、87,388个共同次日预测键；冻结协议。图中为LSTM同模型对照。完整非线性结果另含MLP/XGBoost共24项；显著性按配对检验分别报告。}
+\end{frame}
+\begin{frame}{已有结果三：开盘与收盘信息的预测价值}
+\begin{columns}[T]\begin{column}{0.54\textwidth}
+\includegraphics[width=\linewidth]{figures/main_03_ablation.pdf}
+\end{column}\begin{column}{0.45\textwidth}\fontsize{8.5}{11.5}\selectfont\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lll}\toprule
+重训消融 & QLIKE & 较完整模型\\\midrule
+移除开盘 & 0.116688 & +0.008358\\
+移除收盘 & 0.110657 & +0.002327\\
+移除午后首段 & 0.109766 & +0.001436\\
+\bottomrule\end{tabular}\par\medskip
+完整60分钟LSTM A：QLIKE=0.108330。\par 移除开盘后重新训练，损失恶化最大；为A股日内时间结构提供证据。
+\end{column}\end{columns}
+\sourcenote{同一87,388个次日评价键。开盘与收盘移除的配对差之5日块95\%区间：[0.004393, 0.008241]。结论限于该任务、架构与冻结协议；不推断市场机制因果。}
+\end{frame}
+\begin{frame}{已有结果四：行业池化与模型差异}
+\begin{columns}[T]\begin{column}{0.54\textwidth}
+\includegraphics[width=\linewidth]{figures/main_04_industry.pdf}
+\end{column}\begin{column}{0.45\textwidth}\fontsize{8.5}{11.5}\selectfont\setlength{\tabcolsep}{3pt}
+\begin{tabular}{ll}\toprule
+完整方案 & QLIKE\\\midrule
+市场 LSTM & 0.212756\\
+行业 LSTM & 0.214828\\
+市场 OLS & 0.314846\\
+行业 OLS & 0.317803\\
+\bottomrule\end{tabular}\par\medskip
+行业LSTM优于行业OLS；市场LSTM整体优于行业LSTM。\par 当前同时改变训练池和输入，后续以固定池四通道对照识别行业净增量。
+\end{column}\end{columns}
+\sourcenote{69股、15个非单例行业、592,783个共同区间键；静态行业标签。股票等权QLIKE差为0.002073；DM时点平均差0.001878（p=0.0131）权重不同，不混作同一效应量。}
+\end{frame}

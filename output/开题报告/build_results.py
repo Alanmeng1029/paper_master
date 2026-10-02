@@ -96,10 +96,7 @@ text+='''
 - 5日同步日期块、5,000次重采样；图中区间为既有实验输出，不是本次重新估计。
 - 结尾三页约2分钟；全稿22页需按15分钟上限演练，参考文献只说明支撑关系。
 '''
-p=OUT/'开题汇报_完整内容稿.md'
-s=p.read_text(); s=s[:s.index('## 第20页：')]+text
-s=s.replace('下列20页','下列22页').replace('适合按约14–15分钟演练','按15分钟上限安排演练').replace('现有14页PDF尚未据此替换，视觉模板待用户选择。','已选用SimplePlus；完整LaTeX由build_slides.py生成。').replace('| 五、已有基础 | 20 | 一页简述，不展开成绩表 |','| 五、已有基础 | 20–22 | 三页图表：总体增量、分窗、流动性；约2分钟 |')
-p.write_text(s)
+(OUT/'审计结果补充.md').write_text(text)
 (FIG/'sources.json').write_text(json.dumps({f:{'source':str(SRC/f),'sha256':hashlib.sha256((SRC/f).read_bytes()).hexdigest()} for f in ['group_ci.csv','window_score.csv']},ensure_ascii=False,indent=2))
 # Replace only the existing closing section while the full manuscript awaits template selection.
 p=OUT/'results_frames.tex'; s=''

@@ -7,12 +7,12 @@ parts=re.split(r'^## 第([^\n]+)\n',src,flags=re.M)
 slides=[]
 for i in range(1,len(parts),2):
  key,body=parts[i],parts[i+1].strip()
- if key.startswith('16–17'):
+ if '–' in key:
   refs=re.findall(r'^\[\d+\].*$',body,re.M)
-  assert len(refs)==10
+  assert len(refs)==11
   slides.extend([('主要参考文献：测量、模型与共同信息','\n\n'.join(refs[:5])),('主要参考文献：中国市场与统计评价','\n\n'.join(refs[5:]))])
  else: slides.append((key.split('：',1)[1],body))
-assert len(slides)==22
+assert len(slides)==24
 
 def latex(s):
  return subprocess.run(['pandoc','-f','markdown+tex_math_dollars','-t','latex','--wrap=none'],input=s,text=True,capture_output=True,check=True).stdout.strip()
@@ -68,19 +68,19 @@ header+=r'''
 \begin{document}
 \begin{frame}[plain]\titlepage\end{frame}
 '''
-sections={2:'一、选题来源和意义',6:'二、研究计划',16:'三、主要参考文献',18:'四、论文工作计划'}
-notes={2:'来源：开题报告1.1；Zhang等（2024）为直接研究起点。',3:'来源：开题报告1.2；完整书目信息见第16–17页。',4:'预印本全文尚待核对，相关定位将在正式文献综述中继续确认。',7:'固定81股为回顾性基线；研究结论的外推范围需另行验证。',9:'LOO表示leave-one-out，即从市场均值中排除被解释股票自身。',11:'历史同一时段预测与Ridge为拟补基准；各模型实现来源单独审计。',13:'依据：Patton（2011）；Diebold与Mariano（1995）；Hansen等（2011）。'}
+sections={2:'一、选题来源和意义',6:'二、研究计划',17:'三、主要参考文献',19:'四、论文工作计划'}
+notes={2:'来源：开题报告1.1；Zhang等（2024）为直接研究起点。',3:'来源：开题报告1.2；完整书目信息见第17–18页。',4:'预印本全文尚待核对，相关定位将在正式文献综述中继续确认。',7:'固定81股为回顾性基线；研究结论的外推范围需另行验证。',9:'LOO表示leave-one-out，即从市场均值中排除被解释股票自身。',11:'历史同一时段预测与Ridge为拟补基准；各模型实现来源单独审计。',14:'依据：Patton（2011）；Diebold与Mariano（1995）；Hansen等（2011）。'}
 result=header
-for num,(title,body) in enumerate(slides[1:19],2):
+for num,(title,body) in enumerate(slides[1:20],2):
  if num in sections: result+='\\section{'+sections[num]+'}\n'
  result+='\n% PAGE '+str(num)+'\n\\begin{frame}{'+latex(title)+'}\n'
- if num in [16,17]: result+='\\fontsize{8.5}{11.5}\\selectfont\n'
+ if num in [17,18]: result+='\\fontsize{8.5}{11.5}\\selectfont\n'
  else: result+='\\small\n'
- if num==18: result+='\\renewcommand{\\arraystretch}{1.10}\n'
+ if num==19: result+='\\renewcommand{\\arraystretch}{1.10}\n'
  result+=body_latex(body)+'\n'
  if num in notes:result+='\\sourcenote{'+notes[num]+'}\n'
  result+='\\end{frame}\n'
-result+='\\section{五、已完成实验与初步结果}\n'+(P/'results_frames.tex').read_text()+'\n\\end{document}\n'
-assert result.count('\\begin{frame}')==22
+result+='\\section{五、已完成实验与初步结果}\n'+(P/'main_results_frames.tex').read_text()+'\n\\end{document}\n'
+assert result.count('\\begin{frame}')==24
 (P/'开题汇报.tex').write_text(result)
-print('Wrote 22-page SimplePlus deck.')
+print('Wrote 24-page SimplePlus deck.')
