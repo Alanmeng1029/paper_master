@@ -92,6 +92,20 @@ def read_json(path: Path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def proposal_references() -> list[str]:
+    """Reuse the thesis proposal bibliography, preserving its numbering."""
+    proposal = Path(__file__).resolve().parents[1] / "docs/thesis/开题报告.md"
+    body = proposal.read_text(encoding="utf-8")
+    section = body.split("## 参考文献\n", 1)[1].split("\n## 附录", 1)[0]
+    entries = [line for line in section.splitlines() if line.startswith("[") and line[1:2].isdigit()]
+    if len(entries) != 22:
+        raise ValueError(f"Expected 22 proposal references; found {len(entries)}")
+    # Correct the Patton (2011) pagination against journal/author metadata.
+    entries = [line.replace("2011, 160(1): 1-13.", "2011, 160(1): 246-256.")
+               if "PATTON A J. Volatility forecast comparison" in line else line for line in entries]
+    return entries
+
+
 def hash_file(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -631,6 +645,82 @@ def build_table_3(current: Path, tables: Path) -> pd.DataFrame:
     return frame
 
 
+def build_scheme_comparison_extension(table3: pd.DataFrame, output: Path) -> pd.DataFrame:
+    """Compare completed training schemes across models, without refitting models.
+
+    These are extensions to, not replacements for, the paper's OLS-only Figures
+    7 and 8.  In particular, aggregate Table 3 QLIKE must not be presented as
+    monthly or stock-quintile evidence.
+    """
+    models = ("HAR", "OLS", "XGBoost", "MLP", "LSTM")
+    frequencies = ("10-min", "30-min", "60-min", "1-day")
+    schemes = ("Single", "Universal", "Augmented")
+    colors = {"Single": PALETTE["blue"], "Universal": PALETTE["orange"], "Augmented": PALETTE["green"]}
+    frame = table3.loc[table3.Model.isin(models), ["Frequency", "Model", "Scheme", "QLIKE", "Rows"]].copy()
+    if frame.duplicated(["Frequency", "Model", "Scheme"]).any():
+        raise ValueError("Table 3 contains duplicate model/scheme/frequency results")
+    frame.to_csv(output / "extension_scheme_qlike.csv", index=False)
+
+    fig, axes = plt.subplots(2, 2, figsize=(12, 7.5), sharey=True)
+    width = 0.25
+    x = np.arange(len(models))
+    for axis, frequency in zip(axes.flat, frequencies, strict=True):
+        part = frame.loc[frame.Frequency == frequency].set_index(["Model", "Scheme"])
+        for index, scheme in enumerate(schemes):
+            values = [part.loc[(model, scheme), "QLIKE"] if (model, scheme) in part.index else np.nan for model in models]
+            axis.bar(x + (index - 1) * width, values, width, color=colors[scheme], label=scheme)
+        axis.set_title(frequency)
+        axis.set_xticks(x, models)
+        axis.set_ylim(0, 0.8)
+        axis.set_ylabel("Stock-equal QLIKE (lower is better)")
+        axis.text(0.02, 0.97, "Absent bars = untested scheme", transform=axis.transAxes,
+                  va="top", fontsize=7.5, color=PALETTE["gray"])
+    handles, labels = axes[0, 0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", bbox_to_anchor=(0.5, -0.01), ncol=3)
+    fig.suptitle("Extension A. Training schemes across completed models (Table 3)", y=0.995)
+    fig.tight_layout(rect=(0, 0.055, 1, 0.96))
+    save_figure(fig, output, "extension_scheme_qlike")
+
+    pivot = frame.pivot(index=["Frequency", "Model"], columns="Scheme", values="QLIKE")
+    deltas = []
+    for (frequency, model), row in pivot.iterrows():
+        if pd.notna(row.get("Universal")) and pd.notna(row.get("Augmented")):
+            deltas.append({"Frequency": frequency, "Model": model,
+                           "Comparison": "Augmented − Universal",
+                           "Delta QLIKE": float(row["Augmented"] - row["Universal"])})
+        if pd.notna(row.get("Single")) and pd.notna(row.get("Universal")):
+            deltas.append({"Frequency": frequency, "Model": model,
+                           "Comparison": "Universal − Single",
+                           "Delta QLIKE": float(row["Universal"] - row["Single"])})
+    delta_frame = pd.DataFrame(deltas)
+    delta_frame.to_csv(output / "extension_scheme_delta_qlike.csv", index=False)
+
+    fig, axes = plt.subplots(2, 2, figsize=(11.5, 7.2), sharey=True)
+    for axis, frequency in zip(axes.flat, frequencies, strict=True):
+        part = delta_frame.loc[(delta_frame.Frequency == frequency) &
+                               (delta_frame.Comparison == "Augmented − Universal")].set_index("Model")
+        values = [part.loc[model, "Delta QLIKE"] if model in part.index else np.nan for model in models]
+        bars = axis.bar(models, values, color=[PALETTE["green"] if pd.notna(v) and v < 0 else PALETTE["orange"] for v in values])
+        for bar, value in zip(bars, values, strict=True):
+            if pd.notna(value):
+                label = f"{value:+.4f}" if abs(value) < 0.001 else f"{value:+.3f}"
+                inside_large_negative = value < -0.02
+                axis.annotate(label, (bar.get_x() + bar.get_width() / 2, value),
+                              xytext=(0, 4 if inside_large_negative or value >= 0 else -10),
+                              textcoords="offset points", ha="center",
+                              va="bottom" if inside_large_negative or value >= 0 else "top", fontsize=7.5)
+        axis.axhline(0, color="#333333", linewidth=0.8)
+        axis.set_title(frequency)
+        axis.set_ylabel("QLIKE: Augmented − Universal")
+        axis.set_ylim(-0.23, 0.045)
+        axis.text(0.02, 0.95, "Negative = market input helps", transform=axis.transAxes,
+                  va="top", fontsize=7.5, color=PALETTE["gray"])
+    fig.suptitle("Extension B. Marginal effect of market-RV inputs by model (Table 3)", y=0.995)
+    fig.tight_layout(rect=(0, 0, 1, 0.96))
+    save_figure(fig, output, "extension_augmented_minus_universal")
+    return delta_frame
+
+
 def build_table_4(root: Path, tables: Path) -> pd.DataFrame:
     frame = pd.read_csv(root / "table4_unseen_2021_expanded_60m/summary.csv")
     primary = frame.loc[frame.preprocessing == "causal_heldout"].copy()
@@ -834,6 +924,16 @@ def build_report(output: Path, root: Path, stats: dict) -> None:
         "",
         "冻结候选中，10分钟QLIKE由LSTM Universal最低；30分钟、60分钟与日频均由LSTM Augmented最低。30/60分钟的LSTM、MLP与XGBoost数值接近，结论应表述为‘LSTM领先冻结候选’，而不是宣称对所有树模型绝对占优。10分钟XGBoost未测试，Augmented LASSO没有可核验入口，均明确留空。可复算数据：[CSV](tables/table_03_out_of_sample_performance.csv)。",
         "",
+        "## 扩展结果：其他模型的训练方案比较",
+        "",
+        "![其他模型三方案的QLIKE](extension_scheme_qlike.png)",
+        "",
+        "扩展图A直接读取Table 3的共同预测键、股票等权QLIKE；空柱表示该模型—频率下没有已验收方案，绝非零损失。HAR、OLS、XGBoost、MLP、LSTM的绝对值可以在各频率内部比较；不同频率的任务与样本不同，不把跨频率柱高解释为训练方案效应。LASSO缺Augmented且Single有极端尾部，SARIMA仅有Single，因此不放入同一幅比较图。[图表数据](extension_scheme_qlike.csv)。",
+        "",
+        "![加入市场RV的边际QLIKE差](extension_augmented_minus_universal.png)",
+        "",
+        "扩展图B固定模型与频率，计算`Augmented QLIKE − Universal QLIKE`；负值表示加入市场RV后损失降低。30/60分钟OLS和HAR改善较大，MLP并未改善，LSTM改善幅度较小；这说明市场增强的效果依赖模型，不能从OLS Figure 7/8推广到所有模型。该图使用全样本汇总值，不是月度轨迹或共同性五分位分析，也没有展示显著性检验。[差值数据](extension_scheme_delta_qlike.csv)。",
+        "",
         "## Figure 7：训练方案的月度QLIKE差异",
         "",
         "![Figure 7](figure_07_ols_monthly_delta_qlike.png)",
@@ -850,7 +950,7 @@ def build_report(output: Path, root: Path, stats: dict) -> None:
         "",
         "![Figure 9](figure_09_model_sensitivity.png)",
         "",
-        "图中左侧19个位置是前19个日频滞后，右侧四项是当日四个60分钟块。OLS最依赖开盘个股RV；MLP和LSTM把权重更分散地放在当日多个时段。LSTM最高权重在早午后与上午后段，而不是单独集中在收盘。",
+        "图中左侧19个位置是前19个日频滞后，右侧四项是当日四个60分钟块；蓝线/橙线分别为个股/市场RV输入。纵轴为每个模型内部归一化的绝对局部敏感度，并非因果效应，也不能以曲线高度比较模型间预测准确度。OLS最依赖开盘个股RV；LSTM的权重更集中于个股通道与当日多个时段，而不是单独集中在收盘。",
         "",
         "## Figure 10：个股RV与市场RV是否存在交互",
         "",
@@ -910,6 +1010,12 @@ def build_report(output: Path, root: Path, stats: dict) -> None:
         "```",
         "",
         "本图册只有这一份Markdown报告；表格CSV、图像与`manifest.json`保留用于复算和排版。",
+        "",
+        "## 参考文献",
+        "",
+        "以下沿用[开题报告](../../../docs/thesis/开题报告.md)的22条文献及编号；Patton（2011）的页码已据期刊与作者资料更正。部分新近文献的卷期页码在终稿前仍需逐条核验。",
+        "",
+        *[item for entry in proposal_references() for item in (entry, "")],
     ]
     (output / "REPORT.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -943,6 +1049,7 @@ def main() -> None:
     stats["table1"] = build_table_1(root, tables)
     stats["table2"] = build_table_2(root, current, tables)
     stats["table3"] = build_table_3(current, tables)
+    stats["scheme_extension"] = build_scheme_comparison_extension(stats["table3"], output)
     stats["table4"] = build_table_4(root, tables)
     stats["table5"] = build_table_5(current, tables)
     stats["table6"] = build_table_6(current, tables)
@@ -950,6 +1057,7 @@ def main() -> None:
     build_report(output, root, stats)
 
     inputs = [
+        Path(__file__).resolve().parents[1] / "docs/thesis/开题报告.md",
         current / "commonality/pairwise_correlations.csv",
         current / "figure2_daily_rv/daily_log_rv_cross_section.csv",
         current / "commonality/diurnal_log_rv.csv",

@@ -25,7 +25,7 @@ a = p.parse_args(); started = time.perf_counter()
 cfg = yaml.safe_load(a.config.read_text()); root = Path(cfg["artifact_root"])
 obs_root = root / cfg.get("fixed_observation_directory", "observations_fixed81") / f"horizon={a.horizon}"
 zero_policy = cfg.get("zero_rv_policy", "retain")
-if zero_policy not in ("retain", "origin-and-target"): raise ValueError("unsupported zero policy")
+if zero_policy not in ("retain", "origin-only", "origin-and-target"): raise ValueError("unsupported zero policy")
 obs_manifest = json.loads((obs_root / "manifest.json").read_text())
 if (obs_manifest.get("asset") != "author_v3_fixed81_observations"
         or obs_manifest.get("config", {}).get("fixed_universe_id") != cfg["fixed_universe"]["id"]

@@ -1,0 +1,56 @@
+
+\begin{frame}{总体结果：市场增量对目标处理敏感}
+\begin{columns}[T]
+\begin{column}{0.55\textwidth}
+\includegraphics[width=\linewidth]{figures/result_01_overall.pdf}
+\end{column}
+\begin{column}{0.44\textwidth}
+\fontsize{8}{11}\selectfont
+\setlength{\tabcolsep}{3pt}\begin{tabular}{lll}\toprule
+方案 & 增量 & 95\%区间\\\midrule
+旧偏移 & +0.001631 & [-0.000894, +0.003782]\\
+分位数偏移 & +0.000271 & [-0.001134, +0.001728]\\
+\bottomrule\end{tabular}
+\par\vspace{0.25cm}
+已完成：五窗LSTM、训练期截尾、零目标补推断与偏移敏感性。\par 两方案区间均跨零，尚不能认定市场历史具有稳定增益。
+\end{column}\end{columns}
+\sourcenote{81股，1,081日，696,861个原始可观测目标（含883个补评零目标）。增量＝Universal减Augmented的原始目标分数，股票等权，正值更好。5日日期块，5,000次重采样。}
+\end{frame}
+\begin{frame}{时间稳定性：增益方向随窗口变化}
+\begin{columns}[T]
+\begin{column}{0.55\textwidth}
+\includegraphics[width=\linewidth]{figures/result_02_windows.pdf}
+\end{column}
+\begin{column}{0.44\textwidth}
+\fontsize{8}{11}\selectfont
+\setlength{\tabcolsep}{3pt}\begin{tabular}{lll}\toprule
+窗口 & 旧偏移 & 分位数偏移\\\midrule
+1 & +0.000512 & +0.001192\\
+2 & +0.009774 & +0.007948\\
+3 & -0.003563 & -0.003426\\
+4 & -0.000498 & -0.003983\\
+5 & +0.002718 & -0.001916\\
+\bottomrule\end{tabular}
+\par\vspace{0.25cm}
+旧偏移3/5窗口为正；分位数偏移2/5窗口为正。\par 合并均值不能代替跨时期稳定性证据。
+\end{column}\end{columns}
+\sourcenote{与上一页使用同一完整评价资格；真实零目标使用有定义的原始目标分数。图表来自window\_score.csv。}
+\end{frame}
+\begin{frame}{流动性异质性：为后续检验提供方向}
+\begin{columns}[T]
+\begin{column}{0.55\textwidth}
+\includegraphics[width=\linewidth]{figures/result_03_liquidity.pdf}
+\end{column}
+\begin{column}{0.44\textwidth}
+\fontsize{8}{11}\selectfont
+\setlength{\tabcolsep}{3pt}\begin{tabular}{lll}\toprule
+池内组别 & 旧偏移 & 分位数偏移\\\midrule
+高组 & +0.003331 & +0.002559\\
+中组 & +0.001548 & -0.000445\\
+低组 & +0.000012 & -0.001303\\
+\bottomrule\end{tabular}
+\par\vspace{0.25cm}
+高流动性组点估计较高，中低组更敏感。\par 后续：冻结协议、共同性净化、历史池同架构对照与未接触时期验证。
+\end{column}\end{columns}
+\sourcenote{固定81股内探索性分组；误差线为5日日期块95\%区间。偏移设计发生在查看测试结果之后，不代表全A股或因果效应。来源：group\_ci.csv。}
+\end{frame}

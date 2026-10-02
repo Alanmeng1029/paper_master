@@ -2,6 +2,8 @@
 
 本目录是论文的独立衍生数据与实验项目，只读取 Quant_Alpha 的分钟 Parquet，绝不修改其数据湖。
 
+Obsidian 知识库：[阅读首页](00_知识库首页.md)（打开本项目目录作为仓库）。
+
 文档总入口：[docs/INDEX.md](docs/INDEX.md) · [当前论文结果包](docs/paper_results/current/README.md) · [当前生产计划](docs/planning/PRODUCTION_PLAN.md)。
 
 当前正式主线是“作者代码对齐的固定81股票基线”。先读[当前论文状态](docs/paper_results/current/STATUS.md)和

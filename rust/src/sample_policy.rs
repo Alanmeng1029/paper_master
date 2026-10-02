@@ -6,6 +6,7 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ZeroPolicy {
     Retain,
+    OriginOnly,
     OriginAndTarget,
     HistoryAndTarget,
 }
@@ -21,6 +22,7 @@ pub fn sample_mask(zero: &[bool], lookback: usize, policy: ZeroPolicy) -> anyhow
         if origin + 1 < lookback || origin + 1 >= zero.len() { return false; }
         match policy {
             ZeroPolicy::Retain => true,
+            ZeroPolicy::OriginOnly => !zero[origin],
             ZeroPolicy::OriginAndTarget => !zero[origin] && !zero[origin + 1],
             ZeroPolicy::HistoryAndTarget => {
                 prefix[origin + 1] == prefix[origin + 1 - lookback] && !zero[origin + 1]
@@ -42,6 +44,15 @@ mod tests {
     }
 
     #[test]
+    fn origin_only_retains_future_zero_targets_without_using_future_flags() {
+        let zero = [false, false, true, false, false];
+        assert_eq!(sample_mask(&zero, 1, ZeroPolicy::OriginOnly).unwrap(),
+                   vec![true, true, false, true, false]);
+        assert_eq!(sample_mask(&zero, 1, ZeroPolicy::OriginAndTarget).unwrap(),
+                   vec![true, false, false, true, false]);
+    }
+
+    #[test]
     fn history_exclusion_expires_at_the_exact_lookback_boundary() {
         let zero = [false, false, false, true, false, false, false, false];
         assert_eq!(sample_mask(&zero, 3, ZeroPolicy::HistoryAndTarget).unwrap(),
@@ -50,7 +61,7 @@ mod tests {
 
     #[test]
     fn final_target_and_stock_boundaries_are_never_invented() {
-        for policy in [ZeroPolicy::Retain, ZeroPolicy::OriginAndTarget, ZeroPolicy::HistoryAndTarget] {
+        for policy in [ZeroPolicy::Retain, ZeroPolicy::OriginOnly, ZeroPolicy::OriginAndTarget, ZeroPolicy::HistoryAndTarget] {
             assert_eq!(sample_mask(&[false; 3], 2, policy).unwrap(), vec![false,true,false]);
             assert!(sample_mask(&[], 2, policy).unwrap().is_empty());
             assert_eq!(sample_mask(&[false; 2], 4, policy).unwrap(), vec![false,false]);

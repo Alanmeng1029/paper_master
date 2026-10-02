@@ -1,0 +1,250 @@
+% !TEX program = xelatex
+% 12-minute opening presentation; update name/adviser before use.
+\documentclass[aspectratio=169,10pt]{beamer}
+\usepackage{fontspec,xeCJK,amsmath,amssymb,booktabs,array,tabularx,xcolor}
+\setmainfont{lmroman10-regular.otf}
+\setsansfont{lmsans10-regular.otf}
+\setCJKmainfont{FandolHei-Regular.otf}
+\setCJKsansfont{FandolHei-Regular.otf}
+\XeTeXlinebreaklocale "zh"
+\XeTeXlinebreakskip=0pt plus 1pt
+\definecolor{navy}{HTML}{17365D}
+\definecolor{teal}{HTML}{167D8D}
+\definecolor{grayx}{HTML}{586574}
+\definecolor{light}{HTML}{EAF1F8}
+\setbeamercolor{normal text}{fg=navy,bg=white}
+\setbeamercolor{structure}{fg=teal}
+\setbeamercolor{frametitle}{fg=navy}
+\setbeamercolor{block title}{fg=white,bg=navy}
+\setbeamercolor{block body}{fg=navy,bg=light}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{\hspace{0.6cm}\scriptsize A股日内RV预测\hfill\insertframenumber\hspace{0.6cm}\vspace{0.16cm}}
+\setbeamersize{text margin left=0.8cm,text margin right=0.8cm}
+\setbeamerfont{frametitle}{size=\Large,series=\bfseries}
+\newcommand{\src}[1]{\vfill\par{\fontsize{6.5}{8}\selectfont\color{grayx}#1\par}}
+\newcommand{\key}[1]{\textcolor{teal}{\bfseries #1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\title{A股日内已实现波动率预测中的共同信息}
+\subtitle{跨股票池化与市场增量的实证研究}
+\author{学生：待填\quad 导师：待填}
+\institute{学院与专业：待填}
+\date{2026年10月\quad 开题答辩（约12分钟）}
+\begin{document}
+
+% 1 0:40
+\begin{frame}[plain]
+\vspace{0.8cm}
+{\small\color{teal}硕士学位论文开题答辩}\par\vspace{0.55cm}
+{\fontsize{26}{34}\selectfont\bfseries A股日内已实现波动率\par 预测中的共同信息}\par\vspace{0.35cm}
+{\large 跨股票池化与市场增量的实证研究}\par\vfill
+学生：待填\qquad 导师：待填\par
+学院与专业：待填\qquad 2026年10月
+\end{frame}
+
+% 2 0:55
+\begin{frame}{为什么研究下一交易区间的个股风险？}
+\begin{itemize}\setlength\itemsep{0.8em}
+\item 日度风险压缩了开盘、午休前后和收盘的变化。
+\item 多只股票的波动会同步变化；但同步变化\key{未必}给单股预测增加信息。
+\item 已有研究提出跨股票共享模型和市场历史输入；A股的交易时段、零交易和样本选择需要单独核验。
+\end{itemize}
+\begin{block}{核心问题}
+共同信息到底在哪里：同期相关、共享训练，还是市场输入的边际预测增量？
+\end{block}
+\src{研究起点：Zhang 等，Journal of Financial Econometrics 22(2), 492--517，§3--4。}
+\end{frame}
+
+% 3 0:55
+\begin{frame}{三个研究问题，一条主线}
+\begin{enumerate}\setlength\itemsep{1.0em}
+\item \key{共同变化}：排除自身和日内周期后，还剩多少跨股票共同性？
+\item \key{预测来源}：同模型下，共享参数与增加市场历史各自改善多少？
+\item \key{适用边界}：结论会否因窗口、流动性、样本池、截尾及零目标处理改变？
+\end{enumerate}
+\vspace{0.35cm}
+{\small 行业输入与次日时间配置作为条件允许时的扩展，不占主线的识别位置。}
+\src{开题修订稿 §2.1--2.2。}
+\end{frame}
+
+% 4 1:00
+\begin{frame}{数据与预测时间轴}
+\begin{columns}[T]
+\begin{column}{0.49\textwidth}
+\begin{block}{已有样本}
+2018-01 至 2026-08\par
+固定 81 只高流动性 A 股\par
+10、30、60 分钟及日频
+\end{block}
+\end{column}
+\begin{column}{0.49\textwidth}
+\begin{block}{主任务}
+区间结束时，预测\key{下一交易30分钟}的个股实现方差。\par
+跨午休、隔夜可移动标签，但收益不跨段拼接。
+\end{block}
+\end{column}
+\end{columns}
+\vspace{0.4cm}
+\[V_{i,t}^{(h)}=\sum_{j\in\mathcal I_{t,h}}r_{i,j}^{2},\qquad z_{i,t}=\log(V_{i,t}+\varepsilon).\]
+\small $V$ 的数值对象是实现\key{方差}；“30分钟”指目标交易区间长度。
+\src{固定81股预处理规范及本项目时间轴审计。}
+\end{frame}
+
+% 5 1:10
+\begin{frame}{模型比较：一次只改变一个信息来源}
+\begin{tabularx}{\textwidth}{>{\bfseries}lYY}
+\toprule
+方案 & 训练参数 & 预测原点可用输入\\\midrule
+Single & 每股单独估计 & 自身历史\\
+Universal & 多股共享参数 & 自身历史\\
+Augmented & 多股共享参数 & 自身历史 + 市场历史\\\bottomrule
+\end{tabularx}
+\vspace{0.4cm}
+\begin{block}{两项配对}
+Universal $-$ Single：\key{池化收益}（须同模型）；\quad
+Augmented $-$ Universal：\key{市场通道增量}（须同池、同架构、同评价键）。
+\end{block}
+\small 当前30分钟深度模型：自身当前及前159段的 log-RV；Augmented再加入160段市场历史。市场历史均值含自身，但在预测原点已知。
+\src{Zhang 等 §4；本仓库 MODEL\_PROVENANCE 与 EVALUATION\_PROTOCOL。}
+\end{frame}
+
+% 6 0:55
+\begin{frame}{模型层级：从透明基准到非线性}
+\begin{tabularx}{\textwidth}{>{\bfseries}lY Y}
+\toprule
+层级 & 模型 & 主要用途\\\midrule
+时间/低维 & 同时段历史均值（拟补）、HAR-D、ARIMA型 & 分离持续性与日内周期\\
+线性高维 & OLS、LASSO、Ridge（拟补） & 估计市场增量并检查共线性\\
+非线性 & XGBoost、MLP、LSTM & 检查交互与长历史序列\\\bottomrule
+\end{tabularx}
+\vspace{0.45cm}
+\small HAR-D、OLS、LASSO、MLP有作者代码对齐依据；XGBoost和LSTM按原文规格重实现。项目“日内SARIMA”季节参数为零，不能称强季节基准。开题主结果聚焦同架构 LSTM 配对，透明基准作为下一步。
+\src{模型出处逐项见本仓库 MODEL\_PROVENANCE；原文 §4.1 与 Appendix B。}
+\end{frame}
+
+% 7 1:05
+\begin{frame}{指标如何读：共同性、损失、区间}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{block}{同期共同性}
+每月逐股回归 $V_i$ 对同期市场均值，取调整 $R^2$ 再跨股平均。它是\key{描述性拟合}，不是样本外预测收益。
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{样本外预测}
+正目标 QLIKE：\par
+$L_Q=V/\hat V-\log(V/\hat V)-1$\par
+主效应 $\Delta=\bar L_U-\bar L_A$；正数表示市场输入改善。
+\end{block}
+\end{column}
+\end{columns}
+\vspace{0.35cm}
+\small 同一股票、同一预测键配对；股票等权。5日同步日期块给时间维度的95\%区间；同时报逐窗、逐股、覆盖和尾部。
+\src{当前主评价协议；零目标使用可定义的原始分数，绝对值不能与归一化QLIKE横比。}
+\end{frame}
+
+% 8 1:05
+\begin{frame}{初步结果一：共同性高，但定义尚未对齐}
+\begin{columns}[T]
+\begin{column}{0.52\textwidth}
+\begin{block}{当前A股结果：水平 $V$、含自身}
+30分钟平均调整 $R^2$：\key{0.519}\par
+日频平均调整 $R^2$：0.243\par
+差：0.276；六个月块区间 [0.240, 0.315]
+\end{block}
+\end{column}
+\begin{column}{0.44\textwidth}
+\begin{itemize}\setlength\itemsep{0.6em}
+\item 共同日内周期可能推高拟合
+\item 市场均值含自身，有机械相关
+\item 原论文的 RV 定义是 $\log\sum r^2$；本数值是水平 $V$
+\end{itemize}
+\end{column}
+\end{columns}
+\vspace{0.3cm}
+\key{下一步}：水平/对数、含自身/LOO、去季节化 LOO 成对复算。
+\src{当前结果：本仓库研究改进实验报告；原文 §2.2 Eq.(4)、§3 Eq.(5)--(6)。两市场数值不可直接比较。}
+\end{frame}
+
+% 9 1:10
+\begin{frame}{初步结果二：市场增量平均为正，跨期不稳定}
+\begin{block}{固定81股，30分钟，五窗 LSTM，同键 Universal 对 Augmented}
+696,314 个预测键；股票等权 QLIKE 改善 $\Delta=\mathbf{+0.001726}$。\par
+5日日期块95\%区间：\key{[−0.000510, +0.003698]}；52/81 股为正。
+\end{block}
+\vspace{0.2cm}
+\begin{center}
+\begin{tabular}{c|ccccc}
+窗口 & 1 & 2 & 3 & 4 & 5\\\hline
+增量 & +.0007 & +.0094 & −.0030 & −.0006 & +.0033
+\end{tabular}
+\end{center}
+\vspace{0.3cm}
+\key{解释}：当前样本平均方向为正；时间区间跨零，两窗反向，不能说“市场信息稳定有效”。
+\src{本仓库 本仓库2026-09-26研究改进实验报告 §2；窗口值仅为展示近似。}
+\end{frame}
+
+% 10 1:10
+\begin{frame}{初步结果三：结论对目标处理敏感}
+\begin{tabularx}{\textwidth}{Yrr}
+\toprule
+81股五窗 LSTM，完整原点资格 & $\Delta$ & 5日块95\%区间\\\midrule
+训练期截尾 + 旧偏移 & +0.001631 & [−0.000894, +0.003782]\\
+训练期1\%正RV分位数偏移 & +0.000271 & [−0.001134, +0.001728]\\\bottomrule
+\end{tabularx}
+\vspace{0.4cm}
+\begin{itemize}\setlength\itemsep{0.55em}
+\item 共同原始可评分键：\key{696,861}；补入旧规则遗漏的883个未来零目标键。
+\item 新偏移改善两模型各自绝对分数，却削弱市场通道边际增量。
+\item 新偏移是在查看旧测试结果后设计：\key{探索性敏感性}，非独立确认。
+\end{itemize}
+\src{本仓库研究改进实验报告 §3--5。两个口径均非“稳定为正”的证据。}
+\end{frame}
+
+% 11 1:00
+\begin{frame}{研究贡献与严格边界}
+\begin{enumerate}\setlength\itemsep{0.65em}
+\item \key{概念区分}：同期共同性、共享训练、额外市场信息分别测量。
+\item \key{实证边界}：呈现不同股票、窗口与流动性下的收益分布，也保留反向结果。
+\item \key{审计性}：显式报告历史选池、训练期截尾、零目标资格与目标偏移的影响。
+\end{enumerate}
+\vspace{0.35cm}
+\small 当前固定池偏向长期覆盖、高流动性股票；单次训练种子、对已看测试集的反复检查限制确认性解释。历史选出的88股目前仅有首窗OLS，不能替代五窗LSTM。
+\src{本仓库研究改进实验报告；开题修订稿 §2.11--2.12。}
+\end{frame}
+
+% 12 1:00
+\begin{frame}{下一步与交付}
+\begin{tabularx}{\textwidth}{>{\bfseries}lY}
+\toprule
+时间 & 可验收内容\\\midrule
+开题前 & 定题、数据来源/价格口径、冻结主效应与评价规则；完成口头演练\\
+10--11月 & 30分钟与日频 LOO/去季节化共同性，水平与对数同口径；同时段历史基准\\
+11--12月 & Ridge/尾部与水平校准；视资源完成88股五窗同架构配对\\
+2027年1--3月 & 结果章、全文初稿、导师反馈、预答辩与正式提交\\\bottomrule
+\end{tabularx}
+\vspace{0.45cm}
+\begin{block}{开题希望确认}
+以“共同信息的条件性预测价值”为主线，是否接受把行业与次日时间配置放为备选扩展？
+\end{block}
+\src{时间节点以学院通知和导师意见为准。}
+\end{frame}
+
+\appendix
+% Backup A
+\begin{frame}{备份：真实零目标与两种损失}
+\[L_Q(V,\hat V)=V/\hat V-\log(V/\hat V)-1,\qquad V>0.\]
+\[L^*(V,\hat V)=V/\hat V+\log\hat V,\qquad V\geq0,\ \hat V>0.\]
+\small 在同一正目标键上，两个损失相差仅依赖 $V$ 的常数，模型差分可比；绝对水平不可直接比较。真实零目标保留时必须给正预测下界与敏感性。无可靠原始目标的记录应报告覆盖，不应当作真实波动。
+\src{开题修订稿 §2.8；本仓库零目标审计报告。}
+\end{frame}
+% Backup B
+\begin{frame}{备份：统计推断与常见误解}
+\begin{itemize}\setlength\itemsep{0.65em}
+\item 696,861 个预测键不等于同样多的独立样本；同日股票共振且时间相依。
+\item 日期块重采样同步抽取所有股票；主效应目标是当前股票池的股票等权损失差。
+\item 当前 DM 使用原点截面聚合，MCS 使用日级聚合；权重与主表不全相同，正式论文将统一核心推断口径。
+\item MCS 保留某模型不表示它最优或等价；单训练种子下的块区间不包含训练随机性。
+\end{itemize}
+\src{本仓库 EVALUATION\_PROTOCOL；开题修订稿 §2.9。}
+\end{frame}
+\end{document}

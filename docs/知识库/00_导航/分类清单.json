@@ -1,0 +1,506 @@
+[
+  {
+    "category": "导航",
+    "source": "docs/INDEX.md",
+    "title": "原文总目录",
+    "summary": "原有文件索引，查路径时使用；日常阅读从知识库首页开始。",
+    "status": "索引",
+    "target": "docs/INDEX.md",
+    "card": "docs/知识库/00_导航/原文总目录.md"
+  },
+  {
+    "category": "导航",
+    "source": "docs/paper_results/INDEX.md",
+    "title": "结果旧入口",
+    "summary": "通往冻结论文结果包的原有入口。",
+    "status": "索引",
+    "target": "docs/paper_results/INDEX.md",
+    "card": "docs/知识库/00_导航/结果旧入口.md"
+  },
+  {
+    "category": "结果",
+    "source": "docs/paper_results/current/README.md",
+    "title": "冻结结果包入口",
+    "summary": "定位三频率下一交易区间、次日预测和图表；冻结基线与后续口径敏感性分别阅读。",
+    "status": "冻结基线",
+    "target": "docs/paper_results/current/README.md",
+    "card": "docs/知识库/01_结果/冻结结果包入口.md"
+  },
+  {
+    "category": "结果",
+    "source": "docs/paper_results/current/RESULTS_SUMMARY.md",
+    "title": "冻结基线结果总览",
+    "summary": "快速查10、30、60分钟排名、次日结果及行业比较；末尾未见股票迁移的缺口描述与同目录STATUS不一致，完成范围以10月1日审阅手册核对。",
+    "status": "冻结基线",
+    "target": "docs/paper_results/current/RESULTS_SUMMARY.md",
+    "card": "docs/知识库/01_结果/冻结基线结果总览.md"
+  },
+  {
+    "category": "结果",
+    "source": "docs/paper_results/current/ALL_EXPERIMENT_REPORT.md",
+    "title": "全部实验综合报告",
+    "summary": "按原论文表图查完整结果、显著性和限制；需要完整证据时再读长文。",
+    "status": "冻结基线",
+    "target": "docs/paper_results/current/ALL_EXPERIMENT_REPORT.md",
+    "card": "docs/知识库/01_结果/全部实验综合报告.md"
+  },
+  {
+    "category": "结果",
+    "source": "docs/paper_results/current/RESULTS_10MIN.md",
+    "title": "10分钟下一段预测",
+    "summary": "查看10分钟共同样本损失、DM、MCS及尾部表现。",
+    "status": "冻结基线",
+    "target": "docs/paper_results/current/RESULTS_10MIN.md",
+    "card": "docs/知识库/01_结果/10分钟下一段预测.md"
+  },
+  {
+    "category": "结果",
+    "source": "docs/paper_results/current/RESULTS_30MIN.md",
+    "title": "30分钟下一段预测",
+    "summary": "主频率冻结比较；原入口为符号链接，本卡直接链接真实报告。",
+    "status": "冻结基线",
+    "target": "artifacts/research_v3_author/reports_current/horizon=30/REPORT.md",
+    "card": "docs/知识库/01_结果/30分钟下一段预测.md"
+  },
+  {
+    "category": "结果",
+    "source": "docs/paper_results/current/RESULTS_60MIN.md",
+    "title": "60分钟下一段预测",
+    "summary": "60分钟冻结比较；原入口为符号链接，本卡直接链接真实报告。",
+    "status": "冻结基线",
+    "target": "artifacts/research_v3_author/reports_current/horizon=60/REPORT.md",
+    "card": "docs/知识库/01_结果/60分钟下一段预测.md"
+  },
+  {
+    "category": "结果",
+    "source": "docs/paper_results/current/RESULTS_NEXTDAY.md",
+    "title": "次日全天预测",
+    "summary": "区分Daily2Daily和Intraday2Daily，同标签比较预测精度与经济效用。",
+    "status": "冻结基线",
+    "target": "docs/paper_results/current/RESULTS_NEXTDAY.md",
+    "card": "docs/知识库/01_结果/次日全天预测.md"
+  },
+  {
+    "category": "结果",
+    "source": "docs/paper_results/current/RESULTS_INDUSTRY_POOLING.md",
+    "title": "行业池化结果",
+    "summary": "69股、15行业、五窗口市场与行业方案对比；训练池和输入同时变化，不能单独识别行业变量价值。",
+    "status": "扩展结果",
+    "target": "docs/paper_results/current/RESULTS_INDUSTRY_POOLING.md",
+    "card": "docs/知识库/01_结果/行业池化结果.md"
+  },
+  {
+    "category": "结果",
+    "source": "docs/paper_results/current/ORIGINAL_PAPER_COMPARISON.md",
+    "title": "原论文结论支持度",
+    "summary": "查哪些原文结论被当前A股实验支持、哪些未支持，以及写作边界。",
+    "status": "冻结基线",
+    "target": "docs/paper_results/current/ORIGINAL_PAPER_COMPARISON.md",
+    "card": "docs/知识库/01_结果/原论文结论支持度.md"
+  },
+  {
+    "category": "结果",
+    "source": "docs/paper_results/current/FIGURES.md",
+    "title": "论文图表索引",
+    "summary": "按Figure和Table定位PNG、SVG、CSV以及正文采用的修正版本。",
+    "status": "图表索引",
+    "target": "docs/paper_results/current/FIGURES.md",
+    "card": "docs/知识库/01_结果/论文图表索引.md"
+  },
+  {
+    "category": "结果",
+    "source": "docs/thesis/研究改进实验结果_2026-09-26.md",
+    "title": "最新改进与敏感性结果",
+    "summary": "优先阅读：异质性、原始目标、训练期截尾、未来零目标补评和偏移敏感性；市场增量依口径变化且区间跨零。",
+    "status": "探索性敏感性",
+    "target": "docs/thesis/研究改进实验结果_2026-09-26.md",
+    "card": "docs/知识库/01_结果/最新改进与敏感性结果.md"
+  },
+  {
+    "category": "实验",
+    "source": "docs/paper_results/current/FULL_EXPERIMENT_MATRIX.md",
+    "title": "原论文实验矩阵",
+    "summary": "按表、图、模型和方案定位实验覆盖；这是9月阶段矩阵，不能直接作为10月最新待办。",
+    "status": "阶段台账",
+    "target": "docs/paper_results/current/FULL_EXPERIMENT_MATRIX.md",
+    "card": "docs/知识库/02_实验/原论文实验矩阵.md"
+  },
+  {
+    "category": "实验",
+    "source": "docs/paper_results/current/STATUS.md",
+    "title": "9月冻结状态台账",
+    "summary": "冻结基线完成范围与后续扩展边界；后续改进进展同时查9月26日结果和10月1日手册。",
+    "status": "阶段台账",
+    "target": "docs/paper_results/current/STATUS.md",
+    "card": "docs/知识库/02_实验/9月冻结状态台账.md"
+  },
+  {
+    "category": "实验",
+    "source": "docs/planning/PRODUCTION_PLAN.md",
+    "title": "9月生产与扩展计划",
+    "summary": "保留冻结基线执行边界与扩展安排；机制图、迁移等进度文字存在版本滞后。",
+    "status": "阶段计划",
+    "target": "docs/planning/PRODUCTION_PLAN.md",
+    "card": "docs/知识库/02_实验/9月生产与扩展计划.md"
+  },
+  {
+    "category": "实验",
+    "source": "docs/planning/CORE_PAPER_EXPERIMENTS.md",
+    "title": "早期核心实验设计",
+    "summary": "9月14日问题拆解和数据接口设计；其中尚未完成描述是当时快照。",
+    "status": "早期设计",
+    "target": "docs/planning/CORE_PAPER_EXPERIMENTS.md",
+    "card": "docs/知识库/02_实验/早期核心实验设计.md"
+  },
+  {
+    "category": "实验",
+    "source": "docs/thesis/研究改进计划_样本代表性与异质性_2026-09-26.md",
+    "title": "代表性与异质性实验设计",
+    "summary": "读研究问题、分组约定、阶段顺序与停止条件；开头未启动指设计时状态，完成情况看配套结果报告和文末执行记录。",
+    "status": "设计与执行记录",
+    "target": "docs/thesis/研究改进计划_样本代表性与异质性_2026-09-26.md",
+    "card": "docs/知识库/02_实验/代表性与异质性实验设计.md"
+  },
+  {
+    "category": "实验",
+    "source": "docs/author_v3_fixed_universe/LASSO_EXECUTION.md",
+    "title": "LASSO执行与验收",
+    "summary": "查800日滚动、60日更新、Gram实现和资源验证，文末有全量完成记录。",
+    "status": "执行记录",
+    "target": "docs/author_v3_fixed_universe/LASSO_EXECUTION.md",
+    "card": "docs/知识库/02_实验/LASSO执行与验收.md"
+  },
+  {
+    "category": "实验",
+    "source": "docs/author_v3_fixed_universe/ZERO_RV_EXECUTION.md",
+    "title": "剔零执行与验收",
+    "summary": "查零标记、特征一致性、首窗资源和全量验收；它记录旧原点及目标均非零的协议。",
+    "status": "执行记录",
+    "target": "docs/author_v3_fixed_universe/ZERO_RV_EXECUTION.md",
+    "card": "docs/知识库/02_实验/剔零执行与验收.md"
+  },
+  {
+    "category": "方法",
+    "source": "docs/author_v3_fixed_universe/README.md",
+    "title": "固定81复现规范",
+    "summary": "冻结基线的样本、预处理、标签、模型输入、训练窗口和Rust-Python契约；开头训练进度是早期记录。",
+    "status": "基线协议",
+    "target": "docs/author_v3_fixed_universe/README.md",
+    "card": "docs/知识库/03_方法/固定81复现规范.md"
+  },
+  {
+    "category": "方法",
+    "source": "docs/author_v3_fixed_universe/EVALUATION_PROTOCOL.md",
+    "title": "共同样本评价协议",
+    "summary": "同键同标签、股票等权损失、DM和MCS实现；最新推断权重限制另看10月1日指标说明。",
+    "status": "基线协议",
+    "target": "docs/author_v3_fixed_universe/EVALUATION_PROTOCOL.md",
+    "card": "docs/知识库/03_方法/共同样本评价协议.md"
+  },
+  {
+    "category": "方法",
+    "source": "docs/author_v3_fixed_universe/ZERO_RV_POLICY_PENDING.md",
+    "title": "已确认的基线零值规则",
+    "summary": "文件名虽含PENDING，正文已确认：训练和评估剔除原点或目标RV为零；后续origin-only补评是独立修正。",
+    "status": "基线协议",
+    "target": "docs/author_v3_fixed_universe/ZERO_RV_POLICY_PENDING.md",
+    "card": "docs/知识库/03_方法/已确认的基线零值规则.md"
+  },
+  {
+    "category": "方法",
+    "source": "docs/author_v3_fixed_universe/MODEL_PROVENANCE.md",
+    "title": "模型来源与复现边界",
+    "summary": "区分作者公开代码、论文补充和A股适配；模型有名字不等于有已验收实现。",
+    "status": "来源规范",
+    "target": "docs/author_v3_fixed_universe/MODEL_PROVENANCE.md",
+    "card": "docs/知识库/03_方法/模型来源与复现边界.md"
+  },
+  {
+    "category": "方法",
+    "source": "docs/author_v3_fixed_universe/DECISIONS.md",
+    "title": "固定池与特征决策",
+    "summary": "解释固定股票池优先、作者股票数、特征资产策略和旧动态池隔离。",
+    "status": "决策记录",
+    "target": "docs/author_v3_fixed_universe/DECISIONS.md",
+    "card": "docs/知识库/03_方法/固定池与特征决策.md"
+  },
+  {
+    "category": "方法",
+    "source": "docs/paper_results/current/METHOD_AND_PROTOCOL.md",
+    "title": "方法原入口",
+    "summary": "原结果包的方法转接页，完整方法在固定81复现规范。",
+    "status": "索引",
+    "target": "docs/paper_results/current/METHOD_AND_PROTOCOL.md",
+    "card": "docs/知识库/03_方法/方法原入口.md"
+  },
+  {
+    "category": "方法",
+    "source": "docs/thesis/开题模型指标与修订路线_2026-10-01.md",
+    "title": "模型指标与当前口径",
+    "summary": "优先阅读：三个信息设计、QLIKE与零值原始分数、共同性定义差异、推断限制和下一步修订。",
+    "status": "当前说明",
+    "target": "docs/thesis/开题模型指标与修订路线_2026-10-01.md",
+    "card": "docs/知识库/03_方法/模型指标与当前口径.md"
+  },
+  {
+    "category": "文献",
+    "source": "docs/reference/GNNHAR.md",
+    "title": "GNNHAR论文详解",
+    "summary": "图网络HAR相关参考；用于理解潜在扩展，不代表当前项目采用或完成。",
+    "status": "参考文献",
+    "target": "docs/reference/GNNHAR.md",
+    "card": "docs/知识库/04_文献/GNNHAR论文详解.md"
+  },
+  {
+    "category": "文献",
+    "source": "docs/thesis/文献综述与缺口分析.md",
+    "title": "早期综述底稿",
+    "summary": "按研究脉络了解背景；开头动态池和空白定位已有更新，使用时结合9月17日查漏及最新开题稿。",
+    "status": "待结合修订",
+    "target": "docs/thesis/文献综述与缺口分析.md",
+    "card": "docs/知识库/04_文献/早期综述底稿.md"
+  },
+  {
+    "category": "文献",
+    "source": "docs/thesis/参考文献广泛检索与方向查漏_2026-09-17.md",
+    "title": "文献查漏与定位修正",
+    "summary": "优先读贡献边界：已有近邻A股工作，撤回首次和证据为零等过宽表述。",
+    "status": "定位修正",
+    "target": "docs/thesis/参考文献广泛检索与方向查漏_2026-09-17.md",
+    "card": "docs/知识库/04_文献/文献查漏与定位修正.md"
+  },
+  {
+    "category": "写作",
+    "source": "docs/thesis/开题报告_基于可编辑源文件修订_2026-10-01.md",
+    "title": "最新开题报告",
+    "summary": "当前仓库开题修订稿；已合并改进结果，拟定题目及姓名导师待确认或填写。",
+    "status": "当前草稿",
+    "target": "docs/thesis/开题报告_基于可编辑源文件修订_2026-10-01.md",
+    "card": "docs/知识库/05_论文写作/最新开题报告.md"
+  },
+  {
+    "category": "写作",
+    "source": "docs/thesis/开题报告.md",
+    "title": "旧开题报告",
+    "summary": "旧9月底稿，保留历史对照；首次和证据为零等定位不宜直接沿用。",
+    "status": "旧稿",
+    "target": "docs/thesis/开题报告.md",
+    "card": "docs/知识库/05_论文写作/旧开题报告.md"
+  },
+  {
+    "category": "审计",
+    "source": "docs/thesis/实验与代码全链路审阅手册_2026-10-01.md",
+    "title": "最新实验代码资产审阅",
+    "summary": "优先查实际覆盖范围：逐项输入、处理、输出，139行模型单元清单与资产体积；这是文件盘点和审阅标准。",
+    "status": "当前盘点",
+    "target": "docs/thesis/实验与代码全链路审阅手册_2026-10-01.md",
+    "card": "docs/知识库/06_审计与资产/最新实验代码资产审阅.md"
+  },
+  {
+    "category": "审计",
+    "source": "docs/thesis/独立评审意见_2026-09-22.md",
+    "title": "独立评审与改进建议",
+    "summary": "查贡献定位、因果时间口径和关键对照；建议不是已完成实验，后续执行看改进结果。",
+    "status": "评审意见",
+    "target": "docs/thesis/独立评审意见_2026-09-22.md",
+    "card": "docs/知识库/06_审计与资产/独立评审与改进建议.md"
+  },
+  {
+    "category": "审计",
+    "source": "docs/audit/作者实现来源.md",
+    "title": "作者源码出处",
+    "summary": "定位公开作者脚本、固定上游提交和没有公开入口的模型。",
+    "status": "来源审计",
+    "target": "docs/audit/作者实现来源.md",
+    "card": "docs/知识库/06_审计与资产/作者源码出处.md"
+  },
+  {
+    "category": "审计",
+    "source": "docs/author_v3_fixed_universe/CODE_FEATURE_TRAINING_AUDIT.md",
+    "title": "固定81特征训练审计",
+    "summary": "查正式特征和训练接口已核验项、历史阻断项及验收门。",
+    "status": "阶段审计",
+    "target": "docs/author_v3_fixed_universe/CODE_FEATURE_TRAINING_AUDIT.md",
+    "card": "docs/知识库/06_审计与资产/固定81特征训练审计.md"
+  },
+  {
+    "category": "审计",
+    "source": "docs/author_v3_fixed_universe/MLP_IMPLEMENTATION_AUDIT.md",
+    "title": "MLP早期实现审计",
+    "summary": "查MPS和实现约束；开头首窗及待完成是9月12日过程状态，不是全量最新进度。",
+    "status": "阶段审计",
+    "target": "docs/author_v3_fixed_universe/MLP_IMPLEMENTATION_AUDIT.md",
+    "card": "docs/知识库/06_审计与资产/MLP早期实现审计.md"
+  },
+  {
+    "category": "审计",
+    "source": "docs/author_v3_fixed_universe/REVIEW_BEFORE_FULL_30M.md",
+    "title": "30分钟全量前复审",
+    "summary": "查历史长度、训练样本数、边界和独立验收问题的修订证据。",
+    "status": "阶段审计",
+    "target": "docs/author_v3_fixed_universe/REVIEW_BEFORE_FULL_30M.md",
+    "card": "docs/知识库/06_审计与资产/30分钟全量前复审.md"
+  },
+  {
+    "category": "审计",
+    "source": "docs/paper_results/current/ASSETS.md",
+    "title": "当前资产规则入口",
+    "summary": "结果包的资产转接页，实际规则位于artifacts/ASSET_STATUS.md。",
+    "status": "索引",
+    "target": "docs/paper_results/current/ASSETS.md",
+    "card": "docs/知识库/06_审计与资产/当前资产规则入口.md"
+  },
+  {
+    "category": "历史",
+    "source": "docs/author_v3_fixed_universe/ASSET_STATUS.md",
+    "title": "早期资产状态",
+    "summary": "9月13日资产快照，开头进度和引用位置保留过程追踪；最新体积看10月1日盘点。",
+    "status": "历史快照",
+    "target": "docs/author_v3_fixed_universe/ASSET_STATUS.md",
+    "card": "docs/知识库/99_历史/早期资产状态.md"
+  },
+  {
+    "category": "历史",
+    "source": "docs/audit/论文实现对照审计.md",
+    "title": "V2论文实现审计",
+    "summary": "原文已注明V2历史审计；不能判断当前固定81实现或最新实验缺口。",
+    "status": "已替代",
+    "target": "docs/audit/论文实现对照审计.md",
+    "card": "docs/知识库/99_历史/V2论文实现审计.md"
+  },
+  {
+    "category": "历史",
+    "source": "docs/paper_results/2026-09-13/REPORT.md",
+    "title": "9月13日30分钟快照",
+    "summary": "阶段共同性与30分钟结果，保留数值追踪，不作当前完整比较。",
+    "status": "冻结历史",
+    "target": "docs/paper_results/2026-09-13/REPORT.md",
+    "card": "docs/知识库/99_历史/9月13日30分钟快照.md"
+  },
+  {
+    "category": "历史",
+    "source": "docs/paper_results/2026-09-14_60m/REPORT.md",
+    "title": "9月14日60分钟快照",
+    "summary": "早期60分钟候选比较，保留数值追踪，不作最新模型排名。",
+    "status": "冻结历史",
+    "target": "docs/paper_results/2026-09-14_60m/REPORT.md",
+    "card": "docs/知识库/99_历史/9月14日60分钟快照.md"
+  },
+  {
+    "category": "历史",
+    "source": "docs/history/legacy/完整实验规划.md",
+    "title": "V2历史实验规划",
+    "summary": "动态股票池V2设计，已被固定81主线替代。",
+    "status": "已替代",
+    "target": "docs/history/legacy/完整实验规划.md",
+    "card": "docs/知识库/99_历史/V2历史实验规划.md"
+  },
+  {
+    "category": "历史",
+    "source": "docs/history/legacy/技术栈与数据落地方案.md",
+    "title": "早期技术栈与数据方案",
+    "summary": "早期数据落地和工程验证，保留实现背景。",
+    "status": "已替代",
+    "target": "docs/history/legacy/技术栈与数据落地方案.md",
+    "card": "docs/知识库/99_历史/早期技术栈与数据方案.md"
+  },
+  {
+    "category": "历史",
+    "source": "docs/history/legacy/生产执行计划.md",
+    "title": "早期生产执行计划",
+    "summary": "9月12日生产前过程记录，不作为活动队列。",
+    "status": "已替代",
+    "target": "docs/history/legacy/生产执行计划.md",
+    "card": "docs/知识库/99_历史/早期生产执行计划.md"
+  },
+  {
+    "category": "历史",
+    "source": "docs/history/legacy/资产清单.md",
+    "title": "初始资产清单",
+    "summary": "初始Git快照对应的资产清单，最新体积看10月1日盘点。",
+    "status": "已替代",
+    "target": "docs/history/legacy/资产清单.md",
+    "card": "docs/知识库/99_历史/初始资产清单.md"
+  },
+  {
+    "category": "历史",
+    "source": "docs/history/rust_v3/Rust_v3_HAR_首轮验收.md",
+    "title": "动态池HAR首轮验收",
+    "summary": "Liquid100历史资源及运行证据，不能作为固定81主结果。",
+    "status": "已替代",
+    "target": "docs/history/rust_v3/Rust_v3_HAR_首轮验收.md",
+    "card": "docs/知识库/99_历史/动态池HAR首轮验收.md"
+  },
+  {
+    "category": "历史",
+    "source": "docs/history/rust_v3/Rust_v3_OLS_流式生产基线.md",
+    "title": "动态池OLS生产基线",
+    "summary": "早期流式性能验证，股票资格存在未来信息问题，已由固定池替代。",
+    "status": "已替代",
+    "target": "docs/history/rust_v3/Rust_v3_OLS_流式生产基线.md",
+    "card": "docs/知识库/99_历史/动态池OLS生产基线.md"
+  },
+  {
+    "category": "历史",
+    "source": "docs/history/rust_v3/Rust_v3_全量特征资源基线.md",
+    "title": "早期特征资源基线",
+    "summary": "单股Liquid100特征资源测量，不直接外推固定81正式耗时。",
+    "status": "已替代",
+    "target": "docs/history/rust_v3/Rust_v3_全量特征资源基线.md",
+    "card": "docs/知识库/99_历史/早期特征资源基线.md"
+  },
+  {
+    "category": "历史",
+    "source": "docs/history/rust_v3/Rust_v3_生产前报告.md",
+    "title": "早期Rust生产前报告",
+    "summary": "早期待启动状态和资源门槛，仅作过程追踪。",
+    "status": "已替代",
+    "target": "docs/history/rust_v3/Rust_v3_生产前报告.md",
+    "card": "docs/知识库/99_历史/早期Rust生产前报告.md"
+  },
+  {
+    "category": "文献",
+    "source": "docs/thesis/文献库.csv",
+    "title": "文献结构化清单",
+    "summary": "原综述配套文献条目，精读时核对来源与当前查漏。",
+    "status": "文献资产",
+    "target": "docs/thesis/文献库.csv",
+    "card": "docs/知识库/04_文献/文献结构化清单.md"
+  },
+  {
+    "category": "文献",
+    "source": "docs/thesis/文献增补_2026-09-17.csv",
+    "title": "文献增补清单",
+    "summary": "9月17日查漏配套新增条目与研究方向。",
+    "status": "文献资产",
+    "target": "docs/thesis/文献增补_2026-09-17.csv",
+    "card": "docs/知识库/04_文献/文献增补清单.md"
+  },
+  {
+    "category": "实验",
+    "source": "docs/thesis/已完成模型实验单元_2026-10-01.csv",
+    "title": "139行模型实验清单",
+    "summary": "逐模型输入、预测、manifest和审阅报告路径；含试产单元，完成范围看对应状态。",
+    "status": "当前盘点",
+    "target": "docs/thesis/已完成模型实验单元_2026-10-01.csv",
+    "card": "docs/知识库/02_实验/139行模型实验清单.md"
+  },
+  {
+    "category": "审计",
+    "source": "docs/thesis/实验资产体积盘点_2026-10-01.csv",
+    "title": "实验资产体积清单",
+    "summary": "10月1日各资产目录体积和格式，判断保留或重建成本。",
+    "status": "当前盘点",
+    "target": "docs/thesis/实验资产体积盘点_2026-10-01.csv",
+    "card": "docs/知识库/06_审计与资产/实验资产体积清单.md"
+  },
+  {
+    "category": "写作",
+    "source": "docs/thesis/latex/开题答辩_12分钟_2026-10-01.tex",
+    "title": "12分钟答辩源文件",
+    "summary": "可编辑LaTeX答辩稿，12页正文、2页备份，姓名导师待填写。",
+    "status": "当前草稿",
+    "target": "docs/thesis/latex/开题答辩_12分钟_2026-10-01.tex",
+    "card": "docs/知识库/05_论文写作/12分钟答辩源文件.md"
+  }
+]

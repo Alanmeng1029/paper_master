@@ -1,0 +1,10 @@
+{
+  "group_ci.csv": {
+    "source": "/Users/alanmxy/大学/大学/研二上/论文/论文candidate/artifacts/research_v3_author/causal_clip_offset_origin_only_inference_30m/group_ci.csv",
+    "sha256": "cdf9867c91133120190f63b7760531158676013d52b6a0090872cf94ce82181e"
+  },
+  "window_score.csv": {
+    "source": "/Users/alanmxy/大学/大学/研二上/论文/论文candidate/artifacts/research_v3_author/causal_clip_offset_origin_only_inference_30m/window_score.csv",
+    "sha256": "7194b6d72871704d51284fa2df879bc8144e799e2b30d377b9b1396f00c77aab"
+  }
+}

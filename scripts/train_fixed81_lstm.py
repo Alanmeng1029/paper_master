@@ -72,7 +72,7 @@ def main():
     if manifest['asset']!='author_v3_fixed81_observations' or manifest['config']['fixed_universe_id']!=cfg['fixed_universe']['id'] or manifest['config']['horizon_minutes']!=horizon:
         raise ValueError('wrong observation identity')
     policy=cfg['zero_rv_policy']
-    if policy!='origin-and-target' or manifest['config'].get('zero_flag')!='author_ffill_rv_equals_zero_before_clip_v1':
+    if policy not in ('origin-only','origin-and-target') or manifest['config'].get('zero_flag')!='author_ffill_rv_equals_zero_before_clip_v1':
         raise ValueError('this baseline requires the confirmed zero flag contract')
     industry_mode=args.scheme.startswith('industry-')
     augmented_mode=args.scheme.endswith('augmented')
@@ -114,7 +114,9 @@ def main():
         row_counts=[]
         for wi,(start,end,_) in window_specs:
             for _,group in group_pairs:
-                n=sum(int((~zero[c][:-1] & ~zero[c][1:])[start*bins:(end-int(cfg['validation_days']))*bins].sum()) for c in group)
+                n=sum(int(((~zero[c][:-1]) if policy=='origin-only' else
+                           (~zero[c][:-1] & ~zero[c][1:]))
+                          [start*bins:(end-int(cfg['validation_days']))*bins].sum()) for c in group)
                 row_counts.append({'window':wi,'stocks':len(group),'training_rows':n})
         print({'model':'lstm','scheme':args.scheme,'horizon':horizon,'stocks':len(codes),'windows':len(window_specs),'width':width,
                'bounded':bounded,

@@ -38,7 +38,7 @@ struct Args {
     /// omit this and retain their legacy embedded market column.
     #[arg(long)]
     market_input: Option<PathBuf>,
-    #[arg(long, default_value = "retain", value_parser = ["retain", "origin-and-target"])]
+    #[arg(long, default_value = "retain", value_parser = ["retain", "origin-only", "origin-and-target"])]
     zero_policy: String,
 }
 fn f(b: &RecordBatch, n: &str) -> Result<Float64Array> {
@@ -152,7 +152,7 @@ fn main() -> Result<()> {
             .map(|_| f(&b, "market_log_rv"))
             .transpose()?;
         let r = f(&b, "return")?;
-        let z = if a.zero_policy == "origin-and-target" {
+        let z = if a.zero_policy != "retain" {
             let values = boola(&b, "rv_zero_before_clip")?;
             anyhow::ensure!(values.null_count() == 0, "null zero flags");
             Some(values)
@@ -291,9 +291,13 @@ fn main() -> Result<()> {
         features.push(x);
     }
     let width = features.first().map(|x| x.len()).unwrap_or(0);
-    let eligible = sample_policy::sample_mask(&zero, 1,
-        if a.zero_policy == "origin-and-target" { sample_policy::ZeroPolicy::OriginAndTarget }
-        else { sample_policy::ZeroPolicy::Retain })?;
+    let zero_policy = match a.zero_policy.as_str() {
+        "retain" => sample_policy::ZeroPolicy::Retain,
+        "origin-only" => sample_policy::ZeroPolicy::OriginOnly,
+        "origin-and-target" => sample_policy::ZeroPolicy::OriginAndTarget,
+        _ => unreachable!("clap validates the zero policy"),
+    };
+    let eligible = sample_policy::sample_mask(&zero, 1, zero_policy)?;
     let mut oe = vec![];
     let mut od = vec![];
     let mut ot = vec![];

@@ -1,0 +1,9 @@
+# First-window fixed81 OLS: use known origin zero flag, retain future zero targets.
+artifact_root: artifacts/research_v3_author
+fixed_observation_directory: causal_clip_pilot_30m/observations
+zero_rv_policy: origin-only
+fixed_universe:
+  id: a_share_global_liquidity81
+  expected_member_count: 81
+initial_train_days: 1000
+update_days: 250
