@@ -38,6 +38,11 @@ struct Args {
     /// omit this and retain their legacy embedded market column.
     #[arg(long)]
     market_input: Option<PathBuf>,
+    /// Explicit time-major channels; legacy scheme defaults remain unchanged.
+    #[arg(long, value_delimiter = ',')]
+    channels: Vec<String>,
+    #[arg(long)]
+    industry_input: Option<PathBuf>,
     #[arg(long, default_value = "retain", value_parser = ["retain", "origin-only", "origin-and-target"])]
     zero_policy: String,
 }
@@ -218,6 +223,30 @@ fn main() -> Result<()> {
     } else if a.scheme == "augmented" && market.iter().any(|value| !value.is_finite()) {
         anyhow::bail!("augmented features require --market-input for canonical observations")
     }
+    let mut industry = vec![];
+    if !a.channels.is_empty() {
+        anyhow::ensure!(!["har", "lasso"].contains(&a.model.as_str()), "custom channels require lag models");
+        anyhow::ensure!(a.channels[0] == "own", "first channel must be own");
+        anyhow::ensure!(a.channels.iter().all(|c| ["own", "market", "industry", "repeat_market"].contains(&c.as_str())), "unknown channel");
+        if a.channels.iter().any(|c| c == "market" || c == "repeat_market") {
+            anyhow::ensure!(market.iter().all(|v| v.is_finite()), "missing canonical market");
+        }
+        if a.channels.iter().any(|c| c == "industry") {
+            let path = a.industry_input.as_ref().context("industry channel requires --industry-input")?;
+            for batch in ParquetRecordBatchReaderBuilder::try_new(File::open(path)?)?.build()? {
+                let batch = batch?;
+                let d = datea(&batch, "trade_date")?;
+                let sl = i64a(&batch, "slot")?;
+                let v = f(&batch, "market_log_rv")?;
+                for j in 0..batch.num_rows() {
+                    let i = industry.len();
+                    anyhow::ensure!(i < own.len() && d.value(j) == day[i] && sl.value(j) == slot[i] && v.value(j).is_finite(), "invalid industry grid at {i}");
+                    industry.push(v.value(j));
+                }
+            }
+            anyhow::ensure!(industry.len() == own.len(), "incomplete industry grid");
+        }
+    }
     let p = 20 * bins(a.horizon)?;
     let hs = windows(a.horizon)?;
     let augmented = a.scheme == "augmented";
@@ -254,7 +283,12 @@ fn main() -> Result<()> {
                 }
             }
         } else {
-            let channels: Vec<&Vec<f64>> = if a.model == "lasso" {
+            let channels: Vec<&Vec<f64>> = if !a.channels.is_empty() {
+                a.channels.iter().map(|c| match c.as_str() {
+                    "own" => &own, "market" | "repeat_market" => &market,
+                    "industry" => &industry, _ => unreachable!(),
+                }).collect()
+            } else if a.model == "lasso" {
                 vec![&own, &ret]
             } else if augmented {
                 vec![&own, &market]
@@ -270,7 +304,7 @@ fn main() -> Result<()> {
             }
         }
         if a.model != "har" && i + 1 < p {
-            let channel_count = if a.model == "lasso" {
+            let channel_count = if !a.channels.is_empty() { a.channels.len() } else if a.model == "lasso" {
                 2
             } else if augmented {
                 2

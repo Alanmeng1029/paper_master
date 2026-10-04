@@ -1,0 +1,46 @@
+{
+  "experiment_version": "industry_core_frozen_v1",
+  "base_config": "configs/author_v3_mlp_mps.yaml",
+  "training_members_file": "/Users/alanmxy/大学/大学/研二上/论文/论文candidate/artifacts/research_v3_author/industry_core_frozen_v1/members.parquet",
+  "pooling_scope": "pooled",
+  "market_members": 81,
+  "input_channels": {
+    "A": [
+      "own"
+    ],
+    "B": [
+      "own",
+      "market"
+    ],
+    "C": [
+      "own",
+      "industry"
+    ],
+    "D": [
+      "own",
+      "market",
+      "industry"
+    ],
+    "E": [
+      "own",
+      "market",
+      "repeat_market"
+    ]
+  },
+  "primary_seed": 42,
+  "paired_lstm_sensitivity_seeds": [],
+  "tasks": [
+    "30m",
+    "daily2daily",
+    "intraday60m2daily"
+  ],
+  "sequence_layout_30m": "day",
+  "normalization_block_rows": 8192,
+  "same_sample_required": true,
+  "future_plan_excluded": [
+    "gnnhar",
+    "new_stock_pool",
+    "zero_target_redesign"
+  ],
+  "scope_amendment": "User cancelled additional seed experiments; required runs use seed42 only."
+}

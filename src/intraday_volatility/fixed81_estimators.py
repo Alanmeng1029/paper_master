@@ -298,9 +298,22 @@ def fit_author_mlp(train_x,train_y,valid_x,valid_y,*,seed=42,epochs=200,batch_si
     return model,x_stats,y_stats,audit
 
 
+def normalize_float32_blocks(values, stats, block_rows):
+    """Bound temporary memory without changing any normalization arithmetic."""
+    if block_rows < 1:
+        raise ValueError("positive normalization block size required")
+    result = np.empty(values.shape, dtype=np.float32)
+    for offset in range(0, len(values), block_rows):
+        result[offset:offset + block_rows] = np.asarray(
+            stats.transform(values[offset:offset + block_rows]), dtype=np.float32)
+    if isinstance(values, np.memmap):
+        values._mmap.madvise(mmap.MADV_DONTNEED)
+    return result
+
+
 def fit_paper_lstm(train_x, train_y, valid_x, valid_y, *, sequence_length, channels,
                    seed=42, epochs=100, batch_size=1024, patience=10,
-                   learning_rate=.001, progress=None, finite_check_interval=16):
+                   learning_rate=.001, progress=None, finite_check_interval=16, normalization_block_rows=None):
     """Fit the paper-specified LSTM on MPS and restore its best validation weights."""
     if train_x.ndim != 2 or valid_x.ndim != 2:
         raise ValueError("LSTM fitting expects flat feature matrices")
@@ -312,8 +325,12 @@ def fit_paper_lstm(train_x, train_y, valid_x, valid_y, *, sequence_length, chann
     torch.manual_seed(seed)
     x_stats = AuthorNormalization(train_x)
     y_stats = AuthorNormalization(train_y)
-    normalized_train_x = np.asarray(x_stats.transform(train_x), dtype=np.float32)
-    normalized_valid_x = np.asarray(x_stats.transform(valid_x), dtype=np.float32)
+    if normalization_block_rows is None:
+        normalized_train_x = np.asarray(x_stats.transform(train_x), dtype=np.float32)
+        normalized_valid_x = np.asarray(x_stats.transform(valid_x), dtype=np.float32)
+    else:
+        normalized_train_x = normalize_float32_blocks(train_x, x_stats, normalization_block_rows)
+        normalized_valid_x = normalize_float32_blocks(valid_x, x_stats, normalization_block_rows)
     normalized_train_y = np.asarray(y_stats.transform(train_y), dtype=np.float32)
     normalized_valid_y = np.asarray(y_stats.transform(valid_y), dtype=np.float32)
     train = DataLoader(ArrayRows(normalized_train_x, normalized_train_y), batch_size=batch_size,
@@ -363,5 +380,6 @@ def fit_paper_lstm(train_x, train_y, valid_x, valid_y, *, sequence_length, chann
              "state_policy": "zero initial state for every independent batch",
              "mps_tensor_bytes": torch.mps.current_allocated_memory(),
              "mps_driver_bytes": torch.mps.driver_allocated_memory(),
-             "normalization": "training-only population moments by flattened sequence position"}
+             "normalization": "training-only population moments by flattened sequence position",
+             "normalization_block_rows": normalization_block_rows}
     return model, x_stats, y_stats, audit

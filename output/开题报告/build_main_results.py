@@ -8,7 +8,7 @@ import matplotlib.pyplot as plt
 from matplotlib.font_manager import FontProperties
 P=Path(__file__).resolve().parent;R=P.parents[1]/'artifacts/research_v3_author/reports_current'; F=P/'figures'; D=F/'data';D.mkdir(exist_ok=True)
 f=FontProperties(fname='/System/Library/Fonts/STHeiti Light.ttc')
-sources={'block.csv':R/'results_summary/next_block_top6.csv','daily.csv':R/'nextday_nonlinear/summary.csv','ablation.csv':R/'figure12_lstm_ablation/summary.csv','industry.json':R/'industry_lstm_30m/summary.json'}
+sources={'block.csv':R/'results_summary/next_block_top6.csv','block_full.json':R/'horizon=30/summary.json','daily.csv':R/'nextday_nonlinear/summary.csv','ablation.csv':R/'figure12_lstm_ablation/summary.csv','industry.json':R/'industry_lstm_30m/summary.json'}
 for name,path in sources.items():shutil.copyfile(path,D/name)
 (F/'main_sources.json').write_text(json.dumps({name:{'source':str(path),'sha256':hashlib.sha256(path.read_bytes()).hexdigest()} for name,path in sources.items()},indent=2,ensure_ascii=False))
 def csvread(n):return list(csv.DictReader((D/n).open()))
@@ -16,19 +16,34 @@ def plot(name,labels,vals,xlabel):
  fig,ax=plt.subplots(figsize=(6,3.7));ax.barh(range(len(vals)),vals,color='#045073',height=.55);ax.invert_yaxis();ax.set_yticks(range(len(vals)),labels,fontproperties=f,fontsize=11);ax.set_xlabel(xlabel,fontproperties=f,fontsize=11);ax.spines[['top','right','left']].set_visible(False);ax.grid(axis='x',alpha=.18);ax.set_axisbelow(True);fig.tight_layout()
  for ext in ['pdf','png']:fig.savefig(F/f'{name}.{ext}',dpi=220,bbox_inches='tight')
  plt.close(fig)
-def table(headers,rows):return '\\begin{tabular}{'+'l'*len(headers)+'}\\toprule\n'+' & '.join(headers)+r'\\\midrule'+'\n'+'\n'.join(' & '.join(r)+r'\\' for r in rows)+'\n\\bottomrule\\end{tabular}'
+def table(headers,rows,spec=None):return '\\begin{tabular}{'+(spec or 'l'*len(headers))+'}\\toprule\n'+' & '.join(headers)+r'\\\midrule'+'\n'+'\n'.join(' & '.join(r)+r'\\' for r in rows)+'\n\\bottomrule\\end{tabular}'
 def frame(title,img,headers,rows,claim,note):
  return '\\begin{frame}{'+title+'}\n\\begin{columns}[T]\\begin{column}{0.54\\textwidth}\n\\includegraphics[width=\\linewidth]{figures/'+img+'.pdf}\n\\end{column}\\begin{column}{0.45\\textwidth}\\fontsize{8.5}{11.5}\\selectfont\\setlength{\\tabcolsep}{3pt}\n'+table(headers,rows)+'\\par\\medskip\n'+claim+'\n\\end{column}\\end{columns}\n\\sourcenote{'+note+'}\n\\end{frame}\n'
 md='';tex=''
 def markdown(title,img,heads,rows,claim):
  global md
  md+=f'## 第{21+md.count("## 第")}页：{title}\n\n![{title}](figures/{img}.png)\n\n'+'| '+' | '.join(heads)+' |\n|'+'---|'*len(heads)+'\n'+''.join('| '+' | '.join(row)+' |\n' for row in rows)+'\n'+claim+'\n\n'
-block=[r for r in csvread('block.csv') if r['horizon_minutes']=='30']
-labels=[r['candidate'].replace('_',' ').replace('augmented','A').replace('universal','U').upper() for r in block]; vals=[float(r['qlike']) for r in block]
-plot('main_01_block',labels,vals,'股票等权QLIKE（越低越好）'); rows=[[l,f'{v:.6f}'] for l,v in zip(labels,vals)]
-claim='冻结候选中LSTM A最低；U为跨股共享，A为额外加入市场历史。\\par LSTM的市场增量为0.209150减0.207424，约0.001726。'
-note='下一30分钟任务：81股，696,314个共同预测键；原冻结标签/资格。U：Universal；A：Augmented。排名只对应已测试候选，不代表普遍显著胜出。'
-tex+=frame('已有结果一：下一30分钟主模型比较','main_01_block',['模型/方案','QLIKE'],rows,claim,note);markdown('下一30分钟主模型比较','main_01_block',['模型/方案','QLIKE'],rows,claim.replace('\\par','')+' '+note)
+block=json.loads((D/'block_full.json').read_text())
+assert len(block)==16 and all(r['n']==696314 and r['symbols']==81 for r in block)
+order=['sarima','har','ols','lasso','xgboost','mlp','lstm']
+block=sorted(block,key=lambda r:(order.index(r['candidate'].rsplit('_',1)[0]),['single','universal','augmented'].index(r['candidate'].rsplit('_',1)[1])))
+rows=[]
+for r in block:
+ model,scheme=r['candidate'].rsplit('_',1)
+ rows.append([model.upper(),{'single':'S','universal':'U','augmented':'A'}[scheme],f"{r['qlike']:.6f}",f"{r['log_mse']:.6f}",f"{r['ru_percent']:.6f}"])
+with (D/'block_full.csv').open('w') as stream:
+ writer=csv.writer(stream);writer.writerow(['model','scheme','stock_equal_qlike','stock_equal_log_mse','ru_percent']);writer.writerows(rows)
+heads=['模型','方案','QLIKE $\\downarrow$','log-MSE $\\downarrow$','RU (\\%) $\\uparrow$']
+claim='LSTM A的QLIKE最低，LSTM U的log-MSE最低；市场增广对不同模型的影响不同。'
+note='81股、696,314共同键、五窗口；S=Single，U=Universal，A=Augmented。三指标均来自原冻结30分钟完整16项结果；RU为无交易成本实现效用，非策略收益率。Augmented LASSO无可核验入口，未纳入。平均排名不等于普遍显著胜出。'
+latex_rows=[r[:] for r in rows]
+for r in latex_rows:
+ if r[0]=='LSTM':
+  for col in ([2,4] if r[1]=='A' else [3]):r[col]=r'\textbf{'+r[col]+'}'
+tex+='\\begin{frame}{已有结果一：下一30分钟完整模型结果}\n\\centering\\fontsize{8}{8.9}\\selectfont\\renewcommand{\\arraystretch}{0.94}\\setlength{\\tabcolsep}{9pt}\n'+table(heads,latex_rows,'llrrr')+'\\par\\smallskip\\raggedright\\fontsize{8}{10}\\selectfont '+claim+'\n\\sourcenote{'+note+'}\n\\end{frame}\n'
+markdown('下一30分钟完整模型结果（三线表）','main_01_block', ['模型','方案','QLIKE ↓','log-MSE ↓','无成本RU (%) ↑'],rows,claim+' '+note)
+# The full table replaces the selected-model chart on this slide.
+md=md.replace('![下一30分钟完整模型结果（三线表）](figures/main_01_block.png)\n\n','')
 daily=csvread('daily.csv');tasks=['daily2daily','intraday10m2daily','intraday30m2daily','intraday60m2daily']; labels=['日频','日内10分钟','日内30分钟','日内60分钟']
 fig,ax=plt.subplots(figsize=(6,3.7)); rows=[]
 for scheme,color in [('universal','#045073'),('augmented','#B56838')]:
@@ -53,3 +68,11 @@ tex+=frame('已有结果四：行业池化与模型差异','main_04_industry',['
 (P/'main_results_frames.tex').write_text(tex)
 p=P/'开题汇报_完整内容稿.md';s=p.read_text();s=s.split('## 第21页：')[0];p.write_text(s+md)
 print('Built four core-result slides with audited source snapshots.')
+
+# Keep the validated new industry/nextday slides when refreshing old snapshots.
+core_validation=P.parents[1]/'output/行业核心实验/全量结果/validation.json'
+if core_validation.exists():
+ import subprocess
+ task_python=P.parents[1]/'.venv-research/bin/python'
+ subprocess.run([str(task_python),str(P.parents[1]/'scripts/integrate_industry_core.py')],
+                cwd=P.parents[1],env={**os.environ,'PYTHONPATH':str(P.parents[1]/'src')},check=True)

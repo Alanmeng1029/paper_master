@@ -12,7 +12,7 @@ for i in range(1,len(parts),2):
   assert len(refs)==11
   slides.extend([('主要参考文献：测量、模型与共同信息','\n\n'.join(refs[:5])),('主要参考文献：中国市场与统计评价','\n\n'.join(refs[5:]))])
  else: slides.append((key.split('：',1)[1],body))
-assert len(slides)==24
+assert len(slides) in (24,25)
 
 def latex(s):
  return subprocess.run(['pandoc','-f','markdown+tex_math_dollars','-t','latex','--wrap=none'],input=s,text=True,capture_output=True,check=True).stdout.strip()
@@ -81,6 +81,6 @@ for num,(title,body) in enumerate(slides[1:20],2):
  if num in notes:result+='\\sourcenote{'+notes[num]+'}\n'
  result+='\\end{frame}\n'
 result+='\\section{五、已完成实验与初步结果}\n'+(P/'main_results_frames.tex').read_text()+'\n\\end{document}\n'
-assert result.count('\\begin{frame}')==24
+assert result.count('\\begin{frame}')==len(slides)
 (P/'开题汇报.tex').write_text(result)
-print('Wrote 24-page SimplePlus deck.')
+print(f'Wrote {len(slides)}-page SimplePlus deck.')

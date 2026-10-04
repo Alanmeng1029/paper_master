@@ -1,19 +1,25 @@
-\begin{frame}{已有结果一：下一30分钟主模型比较}
-\begin{columns}[T]\begin{column}{0.54\textwidth}
-\includegraphics[width=\linewidth]{figures/main_01_block.pdf}
-\end{column}\begin{column}{0.45\textwidth}\fontsize{8.5}{11.5}\selectfont\setlength{\tabcolsep}{3pt}
-\begin{tabular}{ll}\toprule
-模型/方案 & QLIKE\\\midrule
-LSTM A & 0.207424\\
-LSTM U & 0.209150\\
-MLP U & 0.210893\\
-MLP A & 0.211596\\
-XGBOOST U & 0.211718\\
-XGBOOST A & 0.212308\\
-\bottomrule\end{tabular}\par\medskip
-冻结候选中LSTM A最低；U为跨股共享，A为额外加入市场历史。\par LSTM的市场增量为0.209150减0.207424，约0.001726。
-\end{column}\end{columns}
-\sourcenote{下一30分钟任务：81股，696,314个共同预测键；原冻结标签/资格。U：Universal；A：Augmented。排名只对应已测试候选，不代表普遍显著胜出。}
+\begin{frame}{已有结果一：下一30分钟完整模型结果}
+\centering\fontsize{8}{8.9}\selectfont\renewcommand{\arraystretch}{0.94}\setlength{\tabcolsep}{9pt}
+\begin{tabular}{llrrr}\toprule
+模型 & 方案 & QLIKE $\downarrow$ & log-MSE $\downarrow$ & RU (\%) $\uparrow$\\\midrule
+SARIMA & S & 1.149273 & 0.935838 & 0.681412\\
+HAR & S & 0.515734 & 0.534471 & 2.553929\\
+HAR & U & 0.533505 & 0.559436 & 2.522464\\
+HAR & A & 0.376521 & 0.476268 & 3.028860\\
+OLS & S & 0.351906 & 0.456654 & 3.099655\\
+OLS & U & 0.372903 & 0.463206 & 3.028571\\
+OLS & A & 0.299948 & 0.418642 & 3.258595\\
+LASSO & S & 7.083024 & 0.462253 & -23.733619\\
+LASSO & U & 0.430580 & 0.461995 & 2.815383\\
+XGBOOST & S & 0.236861 & 0.381782 & 3.455528\\
+XGBOOST & U & 0.211718 & 0.329704 & 3.507228\\
+XGBOOST & A & 0.212308 & 0.333255 & 3.507262\\
+MLP & U & 0.210893 & 0.327143 & 3.507617\\
+MLP & A & 0.211596 & 0.330027 & 3.507127\\
+LSTM & U & 0.209150 & \textbf{0.323078} & 3.511743\\
+LSTM & A & \textbf{0.207424} & 0.323568 & \textbf{3.517645}\\
+\bottomrule\end{tabular}\par\smallskip\raggedright\fontsize{8}{10}\selectfont LSTM A的QLIKE最低，LSTM U的log-MSE最低；市场增广对不同模型的影响不同。
+\sourcenote{81股、696,314共同键、五窗口；S=Single，U=Universal，A=Augmented。三指标均来自原冻结30分钟完整16项结果；RU为无交易成本实现效用，非策略收益率。Augmented LASSO无可核验入口，未纳入。平均排名不等于普遍显著胜出。}
 \end{frame}
 \begin{frame}{已有结果二：日内信息能否改善次日预测}
 \begin{columns}[T]\begin{column}{0.54\textwidth}
@@ -44,18 +50,20 @@ XGBOOST A & 0.212308\\
 \end{column}\end{columns}
 \sourcenote{同一87,388个次日评价键。开盘与收盘移除的配对差之5日块95\%区间：[0.004393, 0.008241]。结论限于该任务、架构与冻结协议；不推断市场机制因果。}
 \end{frame}
-\begin{frame}{已有结果四：行业池化与模型差异}
-\begin{columns}[T]\begin{column}{0.54\textwidth}
-\includegraphics[width=\linewidth]{figures/main_04_industry.pdf}
-\end{column}\begin{column}{0.45\textwidth}\fontsize{8.5}{11.5}\selectfont\setlength{\tabcolsep}{3pt}
-\begin{tabular}{ll}\toprule
-完整方案 & QLIKE\\\midrule
-市场 LSTM & 0.212756\\
-行业 LSTM & 0.214828\\
-市场 OLS & 0.314846\\
-行业 OLS & 0.317803\\
-\bottomrule\end{tabular}\par\medskip
-行业LSTM优于行业OLS；市场LSTM整体优于行业LSTM。\par 当前同时改变训练池和输入，后续以固定池四通道对照识别行业净增量。
-\end{column}\end{columns}
-\sourcenote{69股、15个非单例行业、592,783个共同区间键；静态行业标签。股票等权QLIKE差为0.002073；DM时点平均差0.001878（p=0.0131）权重不同，不混作同一效应量。}
-\end{frame}
+
+\begin{frame}{固定69股：控制市场后的行业增量}
+\begin{columns}[T]\begin{column}{0.53\textwidth}\includegraphics[width=\linewidth]{figures/core_industry.pdf}\end{column}\begin{column}{0.46\textwidth}\fontsize{8}{11}\selectfont\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrr}\toprule 对照 & 改善 & 改善股占比\\\midrule
+OLS B→D & +0.00412 & 71\%\\
+LSTM B→D & -0.00075 & 38\%\\
+LSTM B→E & +0.00121 & 68\%\\
+LSTM E→D & -0.00197 & 17\%\\
+\bottomrule\end{tabular}\par\medskip 行业增量随模型而异：OLS五窗均改善，LSTM仅两窗改善。重复市场E优于D，不能把增加通道解释为行业信息收益。\end{column}\end{columns}\sourcenote{同69股、静态15行业、五窗口；B=自身+固定81股市场，D=B+LOO行业。5日同步日期块5000次。历史测试已查看，属探索性评价。仅seed42；B/D主比较Holm校正；容量对照为探索性。E=自身+市场+重复市场等宽对照，完整结果另表。}\end{frame}
+\begin{frame}{同标签次日验证：分辨率与行业信息}
+\begin{columns}[T]\begin{column}{0.53\textwidth}\includegraphics[width=\linewidth]{figures/core_nextday.pdf}\end{column}\begin{column}{0.46\textwidth}\fontsize{8}{11}\selectfont\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrr}\toprule 对照 & 改善 & 改善股占比\\\midrule
+日频 B→D & -0.00020 & 45\%\\
+日内60m B→D & -0.00001 & 49\%\\
+B：日频→日内 & +0.00257 & 70\%\\
+D：日频→日内 & +0.00276 & 72\%\\
+\bottomrule\end{tabular}\par\medskip 日内输入在B/D下均降低次日损失，Holm校正p为0.035/0.046；行业新增通道尚无明确收益。日内优势分别覆盖4/5、3/5窗口。\end{column}\end{columns}\sourcenote{同69股、静态15行业、五窗口；B=自身+固定81股市场，D=B+LOO行业。5日同步日期块5000次。历史测试已查看，属探索性评价。次日四项比较单独Holm校正；23位置=此前19日+当日4个60分钟格，目标为次日全天。}\end{frame}

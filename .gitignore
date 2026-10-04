@@ -23,3 +23,24 @@ rust/target/
 # Editors and temporary writes.
 *.tmp
 *.swp
+
+# Generated deliverables and research results; keep editable Markdown/TeX,
+# builders, configuration, tests, and vendored theme sources in Git.
+output/**/*.pdf
+output/**/*.png
+output/**/*.docx
+output/**/*.csv
+output/**/*.json
+!output/开题报告/theme/SimplePlus/SOURCE.json
+output/**/build/
+output/**/*.aux
+output/**/*.log
+output/**/*.nav
+output/**/*.out
+output/**/*.snm
+output/**/*.toc
+output/**/*.synctex.gz
+output/行业核心实验/*
+!output/行业核心实验/README.md
+!output/行业核心实验/协议与运行说明.md
+.obsidian/
