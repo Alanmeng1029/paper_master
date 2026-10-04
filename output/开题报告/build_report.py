@@ -57,7 +57,9 @@ for block in text[start:].strip().split('\n\n'):
     if block.startswith('## '):
         if block.startswith(('## 二、','## 三、','## 四、')): body.append(r'\clearpage')
         body.append(r'\section*{'+esc(block[3:])+r'}')
-    elif block.startswith('### '): body.append(r'\subsection*{'+esc(block[4:])+r'}')
+    elif block.startswith('### '):
+        if block.startswith('### 2.6 '): body.append(r'\clearpage')
+        body.append(r'\subsection*{'+esc(block[4:])+r'}')
     elif block.startswith('$$'):
         body.append(r'\['+block.strip('$')+r'\]')
     elif block.startswith('- '):

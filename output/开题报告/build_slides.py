@@ -61,10 +61,10 @@ header+=r'''
 \newcommand{\sourcenote}[1]{\par\vfill{\fontsize{7.5}{10}\selectfont\color{black!65}#1\par}}
 \title{A股日内已实现波动率\\预测中的共同信息}
 \subtitle{跨股票池化与市场增量的实证研究}
-\author{汇报人：待填\quad 导师：待填}
+\author{汇报人：孟祥源\quad 导师：郑明}
 \institute{复旦大学\quad 金融专业硕士学位论文开题汇报}
 \date{2026年10月}
-\hypersetup{pdftitle={A股日内已实现波动率预测中的共同信息：开题汇报},pdfauthor={待填}}
+\hypersetup{pdftitle={A股日内已实现波动率预测中的共同信息：开题汇报},pdfauthor={孟祥源}}
 \begin{document}
 \begin{frame}[plain]\titlepage\end{frame}
 '''
