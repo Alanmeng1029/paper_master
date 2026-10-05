@@ -6,6 +6,8 @@ Obsidian 知识库：[阅读首页](00_知识库首页.md)（打开本项目目�
 
 文档总入口：[docs/INDEX.md](docs/INDEX.md) · [当前论文结果包](docs/paper_results/current/README.md) · [当前生产计划](docs/planning/PRODUCTION_PLAN.md)。
 
+完整学位论文正文与复现说明：[论文初稿](output/论文初稿/README.md)。行业核心与次日结果的新增检验：[现有预测稳健性复核](output/行业核心实验/现有预测稳健性复核/REPORT.md)。
+
 当前正式主线是“作者代码对齐的固定81股票基线”。先读[当前论文状态](docs/paper_results/current/STATUS.md)和
 [固定池复现规范](docs/author_v3_fixed_universe/README.md)。当前可引用的30分钟阶段结果在
 `artifacts/research_v3_author/reports_current/horizon=30/`；共同性图表和CSV在

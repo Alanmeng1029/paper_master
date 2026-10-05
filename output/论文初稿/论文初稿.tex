@@ -1,0 +1,1404 @@
+% !TEX program = xelatex
+% 可独立编译的正文源文件；统计表与图形数据均嵌入本文件。
+% AUTO 区域由 scripts/build_thesis_empirical_assets.py 从审计产物更新。
+\documentclass[UTF8,fontset=none,zihao=-4,a4paper,oneside]{ctexrep}
+\usepackage[left=2.8cm,right=2.5cm,top=2.6cm,bottom=2.6cm,headheight=16pt]{geometry}
+\usepackage{amsmath,amssymb,booktabs,longtable,array,tabularx,multirow}
+\usepackage{xcolor,graphicx,tikz,pgfplots,caption,fancyhdr,hyperref,enumitem}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{arrows.meta,positioning}
+\setmainfont[BoldFont=lmroman10-bold.otf,ItalicFont=lmroman10-italic.otf]{lmroman10-regular.otf}
+\setsansfont[BoldFont=lmsans10-bold.otf,ItalicFont=lmsans10-oblique.otf]{lmsans10-regular.otf}
+\setmonofont{lmmono9-regular.otf}
+\setCJKmainfont[BoldFont=FandolHei-Regular.otf,ItalicFont=FandolKai-Regular.otf]{FandolSong-Regular.otf}
+\setCJKsansfont[BoldFont=FandolHei-Bold.otf]{FandolHei-Regular.otf}
+\setCJKmonofont{FandolFang-Regular.otf}
+\providecommand{\heiti}{\sffamily}
+\providecommand{\songti}{\rmfamily}
+\providecommand{\kaishu}{\itshape}
+\definecolor{navy}{HTML}{18364D}
+\definecolor{teal}{HTML}{267A79}
+\definecolor{rust}{HTML}{A75C38}
+\hypersetup{colorlinks=true,linkcolor=navy,citecolor=navy,urlcolor=teal,pdftitle={A股已实现波动率预测中的共同信息},pdfauthor={研究初稿}}
+\ctexset{chapter={format=\centering\heiti\zihao{3},beforeskip=12pt,afterskip=22pt},section={format=\heiti\zihao{4}},subsection={format=\heiti\zihao{-4}}}
+\linespread{1.35}
+\setlength{\parindent}{2em}
+\setlength{\parskip}{0.15em}
+\setlength{\emergencystretch}{3em}
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.18}
+\captionsetup{font=small,labelfont=bf}
+\setlist{itemsep=0.1em,topsep=0.25em}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small A股已实现波动率预测中的共同信息}
+\fancyhead[R]{\small 学位论文研究初稿}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\newcommand{\RV}{V}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\ind}{\mathbf{1}}
+\newcommand{\note}[1]{\par\vspace{2pt}{\footnotesize\noindent 注：#1\par}}
+\newcommand{\source}[1]{\par{\footnotesize\noindent 数据依据：#1\par}}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\begin{document}
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+\centering
+\vspace*{1.6cm}
+{\heiti\zihao{2} 金融专业硕士学位论文}\par
+\vspace{1.2cm}
+{\color{navy}\rule{0.88\textwidth}{1pt}}\par
+\vspace{1.0cm}
+{\heiti\zihao{1} A股已实现波动率预测中的共同信息}\par
+\vspace{0.6cm}
+{\heiti\zihao{3} 跨股票共享、行业增量与日内至次日预测}\par
+\vspace{1.5cm}
+{\Large Common Information in Realized Volatility Forecasting\par for A-share Stocks}\par
+\vspace{0.7cm}
+{\large Parameter Sharing, Industry Information, and\par Intraday-to-Daily Prediction}\par
+\vfill
+{\zihao{4} 完整研究初稿\quad 2026年10月5日}\par
+\vspace{0.6cm}
+{\small 本稿依据已完成、可追溯的实证产物撰写。\par 作者、学号与导师信息在正式提交版本中填写。\par 本版采用通用学术排版，尚未套用学院最终学位论文封面规范。}
+\end{titlepage}
+\hypersetup{pageanchor=true}
+\pagenumbering{Roman}
+\chapter*{摘\quad 要}
+\addcontentsline{toc}{chapter}{摘要}
+个股波动率预测既取决于自身历史，也可能受市场与行业共同信息影响。同期波动共同性并不直接等于可用于未来预测的信息，跨股票共享参数与在输入端引入市场变量也具有不同含义。本文以A股分钟数据为基础，沿用已有文献的已实现波动率预测框架，区分参数共享、市场输入、行业输入与日内时间分辨率四个维度，研究共同信息对下一交易区间及次日全天已实现方差预测的条件性价值。
+
+研究样本覆盖2018年1月2日至2026年8月28日，共2,101个市场交易日。首先以固定81只股票完成多频率、多模型基线；随后在15个非单例静态行业的69只股票上，固定训练成员、市场成分与评价键，比较自身历史、自身与市场历史、自身与排除自身的行业历史，以及三类信息联合输入。主模型为OLS和LSTM，重复市场通道作为LSTM的等宽对照。次日任务在同一标签上比较20个日频位置与“此前19日加当日4个60分钟位置”的输入。主评价采用股票等权QLIKE，辅助评价采用对数均方误差；利用同步日期块重采样、多重比较校正、逐股与分组覆盖、跨窗口和留一分析检验结果的一致性。
+
+固定81股基线显示，日内波动的描述性共同性强于日频，但市场增广并非在所有模型中改善预测。30分钟完整候选中，LSTM增广模型的QLIKE为0.207424，LSTM自身输入共享模型的对数均方误差最低。固定69股的行业增量具有明显模型依赖性：控制市场后，OLS加入行业信息的QLIKE改善为0.004122，95\%区间为[0.002054, 0.006740]，覆盖49只股票且五个测试窗口均为正；LSTM的对应改善为$-0.000753$，区间跨零，尚无稳定行业增量证据。日频和60分钟日内输入下，行业新增通道对次日QLIKE的改善均不明确；但日内输入相对日频输入的改善分别为0.002570和0.002757，在各自共同样本中覆盖48只和50只股票，四项次日主比较族内的Holm校正$p$值分别为0.035和0.046。
+
+本文的实证贡献在于，将共同信息的平均收益进一步分解为行业的条件增量、收益覆盖和预测期限差异，提供既有方法在A股固定样本上的适用性与边界证据。结果支持保留行业信息作为线性预测的补充，也支持日内时间信息在指定LSTM任务中的价值，但不足以认定行业信息普遍有效，或神经网络在任何设置下都优于线性方法。所有结论均条件于既有固定选池、全样本截尾、零目标资格与静态分类；本轮只使用随机种子42，已查看过的历史测试集继续作为探索性样本外评价。
+
+\vspace{0.6em}\noindent\textbf{关键词：} 已实现波动率；共同信息；参数共享；行业异质性；LSTM；A股
+
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+This study examines whether common information improves realized variance forecasts for A-share stocks. It distinguishes contemporaneous commonality from predictive information, and separates parameter sharing from market and industry inputs. Using minute data from January 2018 to August 2026, the study first constructs a fixed 81-stock benchmark and then conducts controlled experiments on 69 stocks in 15 non-singleton industries. The industry experiments use the same training members, a fixed 81-stock market series, and leave-one-out industry histories.
+
+OLS and LSTM forecasts are compared under own-history, market, industry, and joint inputs. A repeated-market channel provides an equal-width LSTM control. The next-day experiments compare daily histories with mixed-resolution histories consisting of 19 prior daily observations and four current-day 60-minute observations. Evaluation uses stock-equal QLIKE, log-MSE, synchronized date-block bootstrap intervals, Holm correction, and stock, group, window, and leave-one-out diagnostics.
+
+Industry information provides a positive conditional increment for 30-minute OLS forecasts: the mean QLIKE reduction is 0.004122, with a 95\% interval of [0.002054, 0.006740]. The gain covers 49 of 69 stocks and all five evaluation windows. The corresponding LSTM estimate is negative and statistically inconclusive. Industry increments are also inconclusive for next-day LSTM forecasts. In contrast, 60-minute intraday inputs improve next-day QLIKE relative to daily inputs by 0.002570 without the industry channel and 0.002757 with it. These results suggest that the predictive value of common information depends on the model and forecast horizon.
+
+The contribution is an evidence-based assessment of conditional industry information, benefit coverage, and temporal resolution in the A-share setting. The study does not propose a new network architecture or establish causal market mechanisms. Its conclusions remain conditional on the fixed sample, preprocessing, eligibility rules, static classification, and a single random seed; previously inspected historical test periods are treated as exploratory out-of-sample evidence.
+
+\vspace{0.6em}\noindent\textbf{Keywords:} realized volatility; common information; parameter sharing; industry heterogeneity; LSTM; A-share market
+\tableofcontents
+\listoftables
+\listoffigures
+\clearpage\pagenumbering{arabic}
+
+\chapter{绪论}
+\section{研究背景与问题提出}
+波动率是风险预测中的核心变量。对于已有股票持仓，风险并非仅在每日收盘时变化：交易日内信息到达、订单流变化以及共同冲击，都可能改变下一交易区间的价格波动。日度预测能够服务于次日风险预算，而日内预测则提供更细的风险观测与更新尺度。高频价格记录使研究者能够将一个交易区间内的收益平方累加，构造实现方差，并据此把波动率预测转化为对可观测代理变量的预测问题\cite{andersen2001,corsi2009}。
+
+在多股票环境下，仅使用个股自身历史可能遗漏共同信息，但将其他股票的数据加入模型也不必然产生收益。一个原因是共同变化可能主要反映当期冲击，与未来目标相关的信息已包含于个股历史；另一个原因是新增变量可能与已有市场序列高度重叠，引入估计误差；此外，复杂模型在有限训练数据上能否有效利用共同信号，取决于模型结构、优化过程与损失函数。因而，“共同性较高”“共享模型较好”“加入市场或行业信息较好”是三个需要分别验证的命题。
+
+Zhang等\cite{zhang2024}将机器学习预测与日内共同性结合，在Single、Universal和Augmented三类设定下区分逐股估计、共享估计及市场输入。这一框架提供了本文的直接起点。本文保留该区分，并进一步提出：当股票按行业、板块和流动性划分后，平均收益是否仍然覆盖多数成员；在已包含市场历史时，行业历史是否提供独立的预测增量；该增量是否因下一日内区间和次日全天两种预测期限而不同。
+
+上述问题具有实际的样本设计要求。只选少量股票，模型差异容易受到特定股票影响；只报告总体平均数，无法回答收益是否广泛存在；直接比较行业分别训练的模型和全市场共享模型，又会同时改变训练成员、参数共享范围与输入信息。因此，本文用81股建立基准，并从中确定69股非单例行业样本，使行业输入的核心比较在固定训练成员与共同评价键上进行。
+
+\section{研究目的与具体问题}
+本文的研究目的，是在可追溯的数据和时间顺序训练协议下，评价A股个股波动预测中的共同信息价值，并说明其适用条件。实证分析围绕以下相互衔接的问题展开。
+
+第一，A股个股在不同采样频率下表现出怎样的同期波动共同性？该问题提供描述性背景，使共同信息的引入具有数据依据。第二，在同一模型族内，共享估计和市场增广各自带来多少预测改善？第三，在固定69股共享训练样本中，控制个股与市场历史后，排除自身的同行历史是否继续改善预测？第四，在相同次日标签下，日内分段信息相较于日频历史的收益，是否会被行业通道吸收？第五，上述收益是否集中于少数股票、行业或日期，是否受统计块长度和评价指标影响？
+
+这些问题不要求所有预期方向都被支持。没有显著行业增量、不同指标出现方向差异、某些窗口出现负收益，均是研究对象本身的一部分。本文将核心比较和探索性分析区分，避免以事后最优模型、最优频率或最优股票组替代预先定义的问题。
+
+\section{研究思路与实证贡献}
+本文采用从基准到条件比较的研究路径。首先在固定81股上构造多频率实现方差与市场序列，复现或补充实现原文模型，并生成共同样本的预测结果。随后将股票分类信息引入分析，在非单例行业样本上构造LOO行业序列，冻结训练成员、市场成分和标签资格。最后以OLS和LSTM作为线性与序列非线性代表，比较行业通道在不同预测期限下的价值，并通过既有预测进行稳健性复核。
+
+本文的第一项贡献是对共同信息的条件价值作更细的实验区分。共享参数改变估计样本，市场通道改变输入，行业通道提供更局部的共同序列；固定训练池后的四组输入能够把这些差异明确呈现。第二项贡献是从总体平均数推进到收益覆盖，报告逐股、分行业、分板块、分流动性和跨时间窗口的一致性，回应个股数量较多但结论可能由少数对象驱动的问题。第三项贡献是把行业维度与预测期限结合，在同一组次日标签上讨论行业增量和日内时间分辨率的关系。
+
+这些贡献属于实验设计与实证证据。OLS、LSTM、XGBoost等模型本身来自已有文献；增加模型名称不构成新算法。A股交易数据适配为外部有效性研究提供场景，但本文没有利用交易制度变化开展准实验，因此不把结果解释为某种制度安排的因果效应，也不以尚未验证的“首次研究”主张代替文献比较。
+
+\section{全文结构}
+第二章介绍相关文献并建立共同性、参数共享与输入增量之间的联系。第三章给出数据、股票筛选、交易时钟、目标变换和分类。第四章介绍模型、特征、训练验证与参数来源。第五章说明行业和次日交叉实验及评价方法。第六章报告81股基线与描述性结果。第七章报告69股行业核心及次日交叉结果。第八章利用已有预测检验统计、分布与时间稳定性。第九章讨论结果、贡献边界与局限，第十章给出结论。附录提供完整补充结果、模型来源、样本清单与复算入口。
+
+\chapter{文献综述与分析框架}
+\section{实现方差测量与持续性预测}
+已实现波动率研究将日内高频收益用于估计低频波动，从而减少仅依赖每日单个收益观测的信息损失。Andersen等\cite{andersen2001}讨论股票实现波动率的分布特征，为对实现波动率进行时间序列建模提供基础。有限频率收益平方和是潜在波动的代理变量，既含真实波动信息，也可能包含采样误差和微观结构影响；因此，预测评价需要同时考虑目标定义与损失函数，而不能把代理变量当成无误差的潜在方差。
+
+Corsi\cite{corsi2009}提出的HAR模型通过多个历史跨度的实现波动成分近似长记忆。其优势在于输入维度较低、系数易于解释，并能够保留不同时间尺度的持续性。本文使用的HAR-D具体窗口沿用直接参照论文及其源码中的频率适配，并非将所有任务统一写成常见的1、5、22日HAR。不同HAR规格之间的变量定义差异需要明确，尤其要区分“对数RV的滚动均值”和“水平RV均值的对数”。
+
+扩展的实现半方差与四阶变差模型进一步关注收益方向及代理变量精度。正、负半方差允许上涨与下跌收益对未来波动有不同联系；HARQ在持续性关系中纳入测量精度信息\cite{bollerslev2016}。收益方向相关预测研究见Patton和Sheppard\cite{patton2015}。本文将SHAR与HARQ作为补充基准，依据参照论文公式实现，并记录其变换细节。这些模型在日频上有经济与统计动机，但日内分段后能否继续改善次日预测，需要实际检验。
+
+\section{日内结构与日内到次日预测}
+日内波动既包含跨日变化，也包含时段变化。Engle和Sokalska\cite{engle2012}强调日内周期与动态成分的结合，说明不同交易时段不能自动视为同分布观测。Hecq等\cite{hecq2012}进一步研究共同日内周期；跨频率信息利用也与Ghysels等\cite{ghysels2006}的研究相关。本文沿用既有区间构造，并在30分钟任务中保留日内位置历史，在次日任务中将当日分段RV与此前日频历史结合。这一设计使模型获得当日波动如何分布的信息，而不仅是全天累计量。
+
+在相同次日目标下，日频与日内输入的比较具有清晰含义：日频方案输入当日全天RV，日内方案以当日各段RV替换该位置。两个方案的预测对象相同，差异来自输入的时间结构。然而，分段会增加输入位置与参数，且混合日频与日内序列会改变网络接收历史的方式。因此，实证收益是这一完整输入组织的预测价值，不能直接解释为纯粹采样频率的结构参数。
+
+更细频率同时包含更多细节与更多噪声。将频率由60分钟缩小至10分钟，未必提高预测精度。若日内零值和极低值较多，对数变换可能扩大不同状态之间的距离；线性模型对这类输入的外推可能导致极低方差预测。因此，多频率比较应保留完整结果，包括日内方案不如日频方案的情形。
+
+\section{机器学习、共享估计与共同信息}
+神经网络和树模型能够逼近非线性预测关系，相关研究讨论了它们在实现波动预测中的表现\cite{bucci2020}。XGBoost通过迭代拟合回归树累加预测\cite{chen2016}，MLP以多层非线性变换处理历史向量，LSTM以门控状态处理序列\cite{hochreiter1997}。三者的表示能力、优化和归纳假设不同，模型复杂度与预测精度之间没有必然的单调关系。
+
+共享估计的主要潜在收益来自更大的训练样本以及跨股票共用的预测关系。Sirignano和Cont\cite{sirignano2019}对跨资产通用特征的研究提供相邻背景，但价格形成与本文波动率目标并不相同。设每只股票模型含参数$\theta_i$，Single逐股估计；Universal改为统一参数$\theta$，以全部股票的训练样本估计。这会减少每股独立估计的不确定性，但也可能在股票异质性较强时引入限制。即使Universal输入只有目标股票自身历史，其参数也从其他股票样本中学习，因此“输入只含自身”与“没有跨股票信息”并不等价。
+
+市场增广则在上述共享估计基础上明确增加市场序列。它检验的是条件于个股历史的市场输入价值，而非仅仅增加训练样本。Zhang等\cite{zhang2024}据此连接共同性与预测框架。本文延续这一逻辑，再增加行业序列以刻画更局部的共同信息，同时用固定训练池避免行业变量实验与行业分别训练实验混淆。
+
+\section{共同性、行业信息与预测边界}
+共同性研究关注多个资产在同一时期的共同变化。流动性共同性研究\cite{chordia2000}表明，市场层面的共同因素可以影响个体证券状态；这一思想启发了波动率研究中的共同变量构造。但共同性的回归对象是同期关系，预测模型的目标是未来时点，二者信息集合不同。因此，较高同期解释度不能替代样本外增量检验。
+
+行业序列可能捕捉行业景气、相关公司消息或共同交易活动，但行业平均也与市场平均重叠。本文不识别这些具体传导机制，而是检验在控制市场后行业历史是否继续降低损失。如果只比较“自身”与“自身加行业”，观察到的收益可能来自行业序列中已经包含的市场成分；B与D比较则更接近本文关注的条件预测问题。
+
+行业变量的构造还应排除目标股票自身，否则同行平均可能机械性重复自身序列。本文以非单例行业为对象进行LOO平均。该处理解决输入的自含问题，却不自动解决行业标签的历史有效性或遗漏共同因子问题。静态分类的结果应被理解为回顾性的类别条件证据。
+
+\section{预测评价与本文定位}
+Patton\cite{patton2011}讨论在波动率代理变量不完美时如何比较预测，提示研究者关注损失函数对误差结构的反应。本文以QLIKE为主要损失，同时报告log-MSE。QLIKE对严重低估更加敏感，log-MSE则以对数误差平方评价相对尺度偏差；两者排序不同是需要解释的实证信息。
+
+Diebold和Mariano\cite{dm1995}提出预测精度差异检验，Hansen等\cite{hansen2011}提出模型置信集合。两类方法有各自的统计对象与候选集合依赖性。本文的新行业主比较直接围绕股票等权损失差，使用同步日期块重采样，并对限定的主比较族使用Holm校正\cite{holm1979}。分组和额外容量结果作为探索性分析，不从大量结果中选择有利显著性。
+
+中国市场已有相关研究。Tan等\cite{tan2024}讨论函数型波动率预测，关注日内曲线；Ouyang等\cite{ouyang2026}的公开摘要涉及A股分钟数据、日内深度学习与行业共同性，是本文直接相邻的研究。当前尚未核对其全文，本文只据摘要说明问题重合，不推断双方实验细节相同或声称本文首次填补空白。
+
+综合上述文献，本文的空间是把已有共同信息框架应用于A股，并将行业增量、时间分辨率和收益覆盖放在同一可核验实验中。本文不宣称已穷尽全部相关研究，也不将文献已有的模型和任务重新命名为创新；贡献的依据是对照清晰、样本透明和结论具有可定位证据。
+
+\chapter{数据、样本与变量构造}
+\section{数据范围与来源边界}
+本文使用本地A股分钟行情数据集构造实现方差。研究区间为2018年1月2日至2026年8月28日，市场观测日历包含2,101个交易日。分钟数据已经在项目中形成按股票划分的区间数据层，再生成10、30、60分钟与日频观测。不同频率共享固定股票名单与市场日历，便于比较。
+
+原始供应商、授权条款和价格复权口径不能仅由结果文件推断。当前稿以本地原始字段和加工记录为可验证来源；正式提交时应补齐外部数据来源说明。本文不使用无法确认的供应商名称，也不把缺失的买卖报价构造为交易成本数据。后文的RU仅是无交易成本的实现效用代理，不是可执行策略的回测收益。
+
+\section{固定81股与行业核心69股}
+样本选择先在可用研究基础层的股票集合内，依据全期日均成交额得到100只候选，再按研究区间起点覆盖与长期缺口筛选。100只候选中，14只因起点覆盖不足、5只因长期缺口被剔除，最终得到81只固定股票，不通过补入其他股票凑满候选数。固定名单使每个模型面对相同的研究对象，也使市场输入成分在时间上保持一致。
+
+该样本采用全历史信息选择，偏向流动性较高且长期覆盖较好的股票，因而具有回顾性选择的局限。本文所有总体结论均指向这一固定样本，不能解释为全部A股的总体平均效应。样本量是否充分还应结合行业覆盖、时间跨度和统计区间判断，不能仅凭81这一数量作出代表性结论。
+
+81股中主板69只、创业板12只，无科创板覆盖；静态行业字段共27类，其中12类只有一只股票。为构造排除自身的同行平均，本轮保留15个非单例行业，共69只股票。单例股票仍参与81股基准及市场均值，只在行业输入实验中被排除。这一筛选基于是否存在同行，未按预测效果选择。
+
+%<AUTO:sample_table>
+\begin{table}[htbp]\centering\footnotesize
+\caption{样本筛选与分类构成}
+\begin{tabular}{lrl}\toprule
+层次 & 股票数 & 说明\\\midrule
+可用研究基础层候选 & 100 & 按全期日均成交额排序\\
+固定基准 & 81 & 剔除起点不足14股、长期缺口5股\\
+81股板块 & 69 / 12 & 主板 / 创业板；无科创板\\
+81股行业 & 27类 & 其中12个单例行业\\
+行业核心 & 69 & 15个非单例行业\\
+69股板块 & 59 / 10 & 主板 / 创业板\\
+69股流动性 & 22 / 24 / 23 & 高 / 中 / 低；沿用81股首次测试前分组\\
+\bottomrule\end{tabular}
+\end{table}
+%</AUTO:sample_table>
+
+\section{交易时钟、区间收益与实现方差}
+设$i$为股票，$d$为交易日，$b$为日内区间位置，$r_{i,d,j}$为基础层定义的相邻分钟对数收益。区间实现方差为
+\begin{equation}
+ V_{i,d,b}^{(h)}=\sum_{j\in\mathcal I_{d,b}^{(h)}}r_{i,d,j}^{2},\qquad h\in\{10,30,60\}.
+\end{equation}
+本文沿用“已实现波动率”的文献称谓，但数值对象为收益平方和，即实现方差，而不是其平方根。日频目标由基础收益平方汇总构造，不能把日内log-RV直接求和或平均当成日频RV。
+
+每个完整交易日包含24个10分钟位置、8个30分钟位置或4个60分钟位置。特征层按完整交易时钟排列观测，再构造历史和下一格标签。若原点为上午最后一个区间，下一格是下午首区间；若原点为收盘区间，下一格是下一交易日首区间。因此，“下一30分钟”指下一30分钟交易区间，其自然时间跨度在跨午休或隔夜时可以更长。
+
+%<AUTO:clock_note>
+基础分钟索引为0至240。上午索引0对应09:30锚点，1至120产生120个相邻分钟收益；下午索引121对应13:01锚点，122至240产生119个收益。两段分别计算，完整日合计239个有效收益，不将下午锚点与上午末价格相连。日频RV因此汇总239项，其与10、30、60分钟原始区间RV的日合计已经过独立一致性验收。
+%</AUTO:clock_note>
+
+次日任务以交易日$d$收盘为预测原点，以下一交易日全天实现方差$V_{i,d+1}^{(D)}$为目标。Daily2Daily与Intraday2Daily共用该标签，既不预测当日剩余时段，也不预测未来滚动24小时。目标日历在原始完整时钟上确定，随后才应用样本资格筛选。
+
+\section{缺失、截尾、对数变换与零值资格}
+既有主实验沿用冻结预处理：在完整网格上对缺失观测前向填充，对每只股票的实现方差按全样本0.1\%和99.9\%分位数截尾，再进行对数变换。记前向填充值为$V^{\rm ff}_{i,t}$，分位数为$q_{i,.001}$与$q_{i,.999}$，则
+\begin{align}
+ \widetilde V_{i,t}&=\min\{q_{i,.999},\max(q_{i,.001},V^{\rm ff}_{i,t})\},\\
+ z_{i,t}&=\log(\widetilde V_{i,t}+\epsilon),\qquad\epsilon=10^{-16}.
+\end{align}
+市场和行业通道在上述处理之后构造。日内0.1\%/99.9\%沿用作者可执行入口；作者OLS/MLP的日频入口原本跳过截尾，项目为统一跨模型次日目标而采用共同日频截尾。这一适配与原论文正文、不同作者脚本的差异均应披露。全样本截尾使用整个研究区间的分布信息，这是当前协议的已知边界；本次稳健性复核保留该协议，未把训练期截尾重训列为必做实验。严格的实时部署结论需在另行设计的时点可得协议下验证。
+
+零值标记来自截尾之前的前向填充RV，而不是截尾后的数值。主表只保留原点与目标均非零的记录。历史输入中出现零RV不会使整个历史序列被删除，零值也不会先被删去以压缩交易时钟。该资格沿用冻结样本定义；$\epsilon$变换已使评分目标为正，但资格规则仍利用目标是否为零，因此主表是条件于该资格的评价；不能写成所有资格都在预测原点可知。
+
+缺失和真实零值是两个不同问题。缺失通过既有填充形成数值，真实零值则在原始有效观测中可以出现。填充目标不等同于新增真实观测，复核时应记录覆盖及资格。本文保留冻结主表，避免在不同模型间通过删去异常预测改变评价样本。非有限预测或损失属于需要报告的异常，不能静默删除。
+
+\section{市场、行业及分类变量}
+市场序列按固定81股已处理log-RV等权平均：
+\begin{equation}
+ m_t=\frac{1}{81}\sum_{j\in\mathcal U_{81}}z_{j,t}.
+\end{equation}
+市场均值包含目标股票自身，沿用既有输入定义。它不是先平均水平RV再取对数，且在69股行业实验中仍由原81股生成。保持成分不变，是避免四组输入同时改变市场因素的重要约束。
+
+令$g(i)$为目标股票静态行业，$n_g$为该行业的非单例成员数，LOO行业序列为
+\begin{equation}
+ s_{i,t}=\frac{1}{n_{g(i)}-1}\sum_{j\in g(i),\,j\ne i}z_{j,t}.
+\end{equation}
+当行业只有两只股票时，目标股票的行业输入恰好等于唯一同行序列。单例不存在可定义的LOO均值，因此不能填零或用市场序列替代。行业映射来自既有参考字段，当前未确认其分类层级及历史生效日期，故本研究使用“静态行业分类”的表述。
+
+板块划分为主板与创业板，流动性按首次测试前历史成交额的既有阈值分为高、中、低三组。组别冻结后再计算预测损失，不按效果合并行业或移动股票。小行业的点估计容易受个别成员影响，正文结合样本数、区间和留一结果解释，避免将有无显著性直接等同于组间差异。
+
+\chapter{预测模型与训练验证设计}
+\section{统一记号与三类估计方案}
+令$t$表示完整交易时钟上的预测原点，$z_{i,t+1}$表示下一目标的处理后log-RV，$\boldsymbol x_{i,t}$表示由$t$及以前观测构成的自身历史，$\boldsymbol m_t$表示对应市场历史。Single为每股独立估计$\widehat\theta_i$并预测$f(\boldsymbol x_{i,t};\widehat\theta_i)$。Universal将股票样本堆叠，共享$\widehat\theta$，但单次预测仍输入目标股自身历史。Augmented在共享估计中输入$(\boldsymbol x_{i,t},\boldsymbol m_t)$。模型没有因为共享训练就自动获得全部81股逐只序列，也没有默认引入股票身份嵌入。
+
+对于使用完整滞后的区间模型，历史长度为20个交易日的桶数，按由旧到新的顺序排列，并在每个位置依次放入信息通道。30分钟自身历史含160个值，市场增广含320个值。Daily2Daily每个通道含20个日频值，包括当日；60分钟Intraday2Daily每个通道含此前19个日频值和当日4个分段值，共23个位置。
+
+\begin{table}[htbp]\centering\small
+\caption{完整滞后模型的输入规模}\label{tab:input}
+\begin{tabular}{lrrl}\toprule
+任务 & 自身维数 & 自身加市场维数 & 每通道内容\\\midrule
+下一10分钟 &480&960&20日$\times$24桶\\
+下一30分钟 &160&320&20日$\times$8桶\\
+下一60分钟 &80&160&20日$\times$4桶\\
+Daily2Daily &20&40&含当日的20个日值\\
+Intraday10m2Daily &43&86&19日$+$当日24桶\\
+Intraday30m2Daily &27&54&19日$+$当日8桶\\
+Intraday60m2Daily &23&46&19日$+$当日4桶\\\bottomrule
+\end{tabular}
+\note{适用于OLS、MLP、XGBoost的完整向量以及LSTM相应信息量；LSTM的时间步与通道划分另述。HAR采用低维成分，区间LASSO另含收益历史，ARIMA使用整段序列。}
+\end{table}
+
+\section{线性模型及持续性基准}
+\subsection{OLS：完整历史的线性映射}
+OLS以处理后log-RV为目标，含截距，估计
+\begin{equation}
+ \widehat{\boldsymbol\beta}=\arg\min_{\boldsymbol\beta}
+ \sum_{(i,t)\in\mathcal T}\left(z_{i,t+1}-\beta_0-\boldsymbol x_{i,t}'\boldsymbol\beta_{1:p}\right)^2.
+\end{equation}
+增广方案将市场或行业历史添加到设计矩阵。对于Single，$\mathcal T$只有一只股票；对于共享方案，$\mathcal T$包括全部训练成员。OLS没有惩罚系数、神经层数或epoch，因此本实验不为其设置验证选参。固定训练段中的所有合资格样本直接用于拟合。
+
+旧区间主线参照作者正规方程；新行业实验累计$X'X$和$X'y$，检查矩阵秩与条件数后求解线性方程。数值求解方式仍对应无惩罚OLS。若设计矩阵奇异，则报告设计问题，不静默切换到Ridge或删除变量。次日OLS使用最小二乘数值求解，方法目标相同，数值入口单独记录。
+
+\subsection{HAR-D：多个跨度与时段成分}
+对30分钟区间，定义$\bar z_{i,t}^{(k)}=k^{-1}\sum_{j=0}^{k-1}z_{i,t-j}$，取$k\in\{2,4,8,40,160\}$，再加入当前$z_{i,t}$和对应下一目标时段的过去20日成分$h_{i,t}$。自身输入共7维：
+\begin{equation}
+ \boldsymbol x_{i,t}^{\rm HAR}=
+ \left(z_{i,t},\bar z_{i,t}^{(2)},\bar z_{i,t}^{(4)},\bar z_{i,t}^{(8)},
+ \bar z_{i,t}^{(40)},\bar z_{i,t}^{(160)},h_{i,t}\right)'.
+\end{equation}
+该时段成分使用已发生的同一目标时段历史，不使用下一目标值。Augmented增加市场的五个滚动均值与时段成分，共13维；作者该规格没有额外加入当期市场值。10分钟窗口为3、6、12、24、120、480桶，60分钟为2、4、20、80桶。
+
+Daily2Daily HAR使用当日自身值及2、5、10、20日均值；日内至次日HAR使用当日各段值及此前2、5、10、19日均值。前者市场增广加入市场均值，后者加入对应市场日内值和历史均值。均值的对象始终是已处理log-RV。参数以完整拟合段OLS估计，不通过验证集挑选窗口跨度。
+
+\subsection{LASSO：稀疏惩罚与执行边界}
+LASSO最小化带L1惩罚的平方损失：
+\begin{equation}
+ \frac{1}{2n}\|\boldsymbol y-\beta_0\boldsymbol 1-X\boldsymbol\beta\|_2^2
+ +\alpha\|\boldsymbol\beta\|_1.
+\end{equation}
+30分钟区间输入含160个自身log-RV值和160个区间收益值，按时间交错，共320维。次日LASSO只使用自身RV历史，不加入收益通道。实现采用$\alpha=10^{-4}$、收敛容差$10^{-3}$、最多1,000轮，不先标准化$X$与$y$，并保留截距。
+
+LASSO沿用最近800日训练、每60日重估的滚动规则，区别于其他模型的五窗扩展规则。原论文文本提及五折交叉验证，但公开作者脚本使用固定$\alpha$；本文跟随该代码路线，未执行五折CV。Single属于项目补充对照；由于缺少可核验的作者Augmented入口，未自行构造该单元。旧30分钟Single中有4个拟合触及迭代上限，报告保留收敛警告及其极端损失，不将其描述为全部充分收敛。
+
+\section{树模型与神经网络}
+\subsection{XGBoost}
+XGBoost以回归树叠加函数预测log-RV，目标为平方误差。固定最大深度10、学习率0.1、最多2,000棵树，采用直方图树构造、随机种子42。输入为完整历史向量，不套用神经网络的训练均值方差归一化。
+
+每窗先在训练段拟合，利用末250日验证集的RMSE选择树数，连续10轮未改善时停止。然后取最佳迭代数加一，在训练与验证合并样本上重新拟合最终模型。树深与学习率没有在A股测试集上搜索；验证只选择树数。作者公开仓库未提供该模型的可执行脚本，因此本文将其列为依据论文附录参数的补充实现，训练程序和A股数据接口由项目完成。
+
+\subsection{MLP：架构、标准化与早停}
+当前MLP采用作者公开代码主线：输入经128单元全连接层、BatchNorm和LeakyReLU，再经32单元全连接层、BatchNorm和LeakyReLU，最后接单输出线性层。LeakyReLU负半轴斜率为0.2，BatchNorm的$\mathrm{eps}=0.8$。这里的0.8是数值稳定项参数，不是动量，也不是dropout比例。
+
+训练前对每个输入列和目标计算训练样本均值与总体方差，并变换为
+\begin{equation}
+ x_{j}^{\rm std}=(x_j-\mu_{j,\mathcal T})/\sigma_{j,\mathcal T},\qquad
+ y^{\rm std}=(z-\mu_{y,\mathcal T})/\sigma_{y,\mathcal T}.
+\end{equation}
+验证和测试只复用训练统计量。采用Adam，学习率0.001，优化器$\mathrm{eps}=10^{-8}$，训练目标为标准化log目标MSE。最多训练200个epoch，验证损失严格低于此前最优值才更新最佳权重；连续10轮不改善时早停，测试使用最佳权重，不合并验证集重新训练。
+
+原作者仓库缺失所引用的早停辅助模块，因而严格改善、平局处理、检查点恢复等规则由项目显式实现。当前128/32、200轮的代码主线与原论文附录的三隐藏层、100轮描述不同。本文以具体实现为准，并在来源表中披露，避免同时声称逐项符合文本和代码。
+
+\subsection{LSTM：序列布局与状态更新}
+LSTM使用输入门、遗忘门、输出门和单元状态对序列进行变换\cite{hochreiter1997}。对于第$\tau$个序列位置，可写为
+\begin{align}
+ \boldsymbol f_\tau&=\sigma(W_f\boldsymbol x_\tau+U_f\boldsymbol h_{\tau-1}+\boldsymbol b_f),\quad
+ \boldsymbol i_\tau=\sigma(W_i\boldsymbol x_\tau+U_i\boldsymbol h_{\tau-1}+\boldsymbol b_i),\\
+ \widetilde{\boldsymbol c}_\tau&=\tanh(W_c\boldsymbol x_\tau+U_c\boldsymbol h_{\tau-1}+\boldsymbol b_c),\\
+ \boldsymbol c_\tau&=\boldsymbol f_\tau\odot\boldsymbol c_{\tau-1}+\boldsymbol i_\tau\odot\widetilde{\boldsymbol c}_\tau,\\
+ \boldsymbol h_\tau&=\boldsymbol o_\tau\odot\tanh(\boldsymbol c_\tau),\quad
+ \boldsymbol o_\tau=\sigma(W_o\boldsymbol x_\tau+U_o\boldsymbol h_{\tau-1}+\boldsymbol b_o).
+\end{align}
+本文堆叠隐藏宽度128和64的两层LSTM，取第二层最后位置的输出，经$64\to1$线性层得到预测。每个样本从零状态开始，不跨样本或批次延续隐藏状态；未设置BatchNorm。标准化、Adam学习率、训练损失、10轮耐心值及最佳权重恢复与MLP相同，最大epoch为100，不合并验证段重训。
+
+30分钟正式LSTM采用day布局。自身160个历史值整理为20个时间步，每步8个位置；自身加市场为$20\times16$，自身加市场加行业为$20\times24$。其中时间步是连续的8桶历史块，不应自动解释为每个预测原点都从自然交易日开盘对齐；对于日内原点，历史块从该原点回溯排列。论文未锁定该张量布局，它属于项目实现选择。
+
+旧81股10分钟LSTM也采用20步day布局，而旧60分钟区间LSTM采用80步block布局。这是跨频率比较的实现差异，不应把所有区间模型写成相同20步结构。
+
+Daily2Daily为20个位置乘信息通道数，60分钟Intraday2Daily为23个位置乘信息通道数。后者前19个位置是日频，后4个位置是当日日内值，混合两种时间尺度。不同输入方案复用网络层宽和预算，但序列长度与第一层输入宽度可能不同，故对应比较是规定输入组织的预测价值。
+
+\subsection{实际batch与单种子限制}
+冻结配置的默认batch为1,024，实际历史执行存在适配：旧81股30分钟LSTM Universal/Augmented使用2,048；旧81股Daily2Daily及60分钟Intraday2Daily的MLP/LSTM Universal/Augmented使用4,096。本轮69股行业与次日实验统一使用1,024。扩大batch会改变梯度更新次数与顺序，不能视为严格数值等价的加速。
+
+因此，新69股模型与旧81股模型在共同69股上比较时，差异可能同时来自训练成员与batch设定，不能仅解释为成员效应。新69股内部B/D/E同任务比较则保持相同batch与预算。本文只使用种子42，不进行额外种子选择或集成；原论文的十模型集成没有复现，单次初始化的不确定性保留为局限。
+
+\section{ARIMA、SHAR与HARQ补充基准}
+ARIMA逐股使用log-RV时间序列，固定阶数$(1,1,1)$，不在验证集上搜索阶数。日内表中的SARIMA入口使用$(1,1,1)\times(0,0,0,s)$，其中$s$是每日桶数；由于季节部分三个阶数均为零，没有非零季节动态。模型每窗估计参数，窗内固定参数并随观测更新滤波状态作一步预测。该基准不能被描述为已充分处理复杂日内季节性的强SARIMA模型。
+
+SHAR将正、负实现半方差分开。定义$V^+_{i,t}=\sum_jr_{i,t,j}^2\ind(r_{i,t,j}>0)$、$V^-_{i,t}=\sum_jr_{i,t,j}^2\ind(r_{i,t,j}<0)$。当前实现按既有填充、截尾和对数规则处理两者，Daily2Daily输入当期正负成分和5、20日自身log-RV均值；日内版本输入当日各段正负成分及此前5、19日均值。增广只加入市场HAR成分，没有自造市场半方差变量。
+
+HARQ引入实现四阶变差$RQ$。日频实现使用239个有效收益对应的$RQ=(239/3)\sum_jr_j^4$；当前HARQ包含log-RV、$\log(RV+\epsilon)\sqrt{RQ}$交互项与长期均值。$RQ$保留水平值，不与RV一起取对数。日内版本对各段构造相应交互；增广只增加市场HAR成分。SHAR/HARQ均用完整次日拟合段的带截距最小二乘，无验证超参数选择。作者仓库没有对应脚本，故其来源为论文方程补充实现。
+
+\section{时间切分、参数选择与复现关系}
+\subsection{五个扩展窗口}
+下一交易区间任务预留20个交易日历史，初始完整拟合范围为1,000日，之后每250日更新。拟合起点固定，范围逐次扩展；最后一个测试窗口只覆盖81个交易日。神经网络从完整拟合范围末端留出250日验证，因此首窗实际训练750日。OLS和HAR使用完整拟合范围，XGBoost先选树数再合并重训，不能把所有模型都写成相同的训练样本量。
+
+\begin{table}[htbp]\centering\footnotesize
+\caption{下一交易区间任务的五窗时间划分}\label{tab:windows}
+\begin{tabular}{cllrr}\toprule
+窗口&验证段&测试段&神经训练日&完整拟合日\\\midrule
+1&2021-03-08至2022-03-16&2022-03-17至2023-03-27&750&1000\\
+2&2022-03-17至2023-03-27&2023-03-28至2024-04-09&1000&1250\\
+3&2023-03-28至2024-04-09&2024-04-10至2025-04-21&1250&1500\\
+4&2024-04-10至2025-04-21&2025-04-22至2026-05-06&1500&1750\\
+5&2025-04-22至2026-05-06&2026-05-07至2026-08-28&1750&2000\\\bottomrule
+\end{tabular}
+\note{神经训练起点为2018-01-30，结束于本窗验证段开始前。表内日数是网格日期数；资格筛选后各股记录数不同。末格没有下一标签，不产生预测。LASSO采用800日/60日另行滚动，不套用本表作为其更新频率。}
+\end{table}
+
+区间任务按预测原点切分。沿用作者约定，边界训练标签允许在第一新段原点时已知，不能写成每一个标签都严格早于下一段日期。随时间推进，前一窗测试时期可进入下一窗训练或验证，这属于顺序更新。次日任务则在测试开始前排除一天预测原点，确保其下一日标签不落入测试首日；训练与验证交界仍允许末个训练标签在首个验证原点日已知。
+
+\subsection{固定超参数、拟合参数与验证选择}
+模型参数由训练数据估计，包括线性系数、神经权重及树分裂。固定超参数包括历史长度、层宽、学习率、惩罚强度和树深，它们来自作者代码、论文或记录明确的执行适配。验证选择只在给定规格内选择epoch或树数，不等于已经全面搜索A股最优架构。测试损失用于评价，不用于从多个种子中挑选最佳结果。
+
+\begin{table}[htbp]\centering\small
+\caption{模型训练与实现来源概览}\label{tab:provenance}
+\begin{tabularx}{\textwidth}{lXXX}\toprule
+模型&验证用途&测试前最终拟合&主要实现依据\\\midrule
+OLS/HAR&无验证选参&完整拟合段&区间作者源码，次日补充\\
+LASSO&固定$\alpha$，无CV&800日滚动&作者固定参数代码及修复\\
+XGBoost&选树数&train+valid重训&论文附录与项目训练程序\\
+MLP&选最佳epoch&恢复最佳权重&作者网络主线与补充早停\\
+LSTM&选最佳epoch&恢复最佳权重&论文附录与项目序列实现\\
+ARIMA&不搜索阶数&每窗拟合、窗内滤波&论文正文补充\\
+SHAR/HARQ&无验证选参&完整次日拟合段&论文方程补充\\\bottomrule
+\end{tabularx}
+\note{作者公开源码快照为\code{826e915a188f0f855dc756ef072dd685c79b3eba}。对应HAR、OLS、LASSO和MLP脚本；其他模型不标成作者可执行源码的逐行复现。}
+\end{table}
+
+\chapter{实验对照与统计评价}
+\section{行业四组输入与等宽对照}
+行业核心实验统一在69股上共享训练，不按行业分别估计主模型。四组方案为A：自身历史；B：自身加市场历史；C：自身加LOO行业历史；D：自身、市场与LOO行业历史。四组使用相同股票、目标、资格、窗口和模型训练规则，市场通道始终由81股生成。
+
+\begin{table}[htbp]\centering\small
+\caption{行业信息实验的比较对象}\label{tab:design}
+\begin{tabularx}{\textwidth}{clX}\toprule
+方案&输入&对应问题\\\midrule
+A&自身&统一69股共享参数的基准\\
+B&自身＋市场&A到B：市场历史的预测增量\\
+C&自身＋LOO行业&A到C：未控制市场时行业序列的增量\\
+D&自身＋市场＋LOO行业&B到D：控制市场后的行业增量\\
+E&自身＋市场＋重复市场&LSTM等宽与冗余通道对照\\\bottomrule
+\end{tabularx}
+\note{OLS运行A至D；LSTM运行A至E。E的重复市场列会使OLS设计必然共线，故不将其作为OLS正式拟合。}
+\end{table}
+
+A与C的差异不能替代B与D。若行业平均携带市场相关信息，A到C可以改善而B到D接近零。D比B多一个输入通道，也改变第一层参数量及优化轨迹；E通过重复市场获得与D相同的输入宽度、网络结构和训练预算，因此D与E的比较对识别行业信息特有收益有帮助。但重复通道不增加独立信息，并不保证优化结果相同，E也不是无估计误差的“理想容量控制”。
+
+已有行业分别训练实验同时改变共享范围和输入序列，其结果作为完整方案补充。本轮固定池A至D是新增行业变量的更清晰对照。两类实验均可报告，但不能将前者的模型差异写成纯粹行业变量边际效应。
+
+\section{日频与日内输入的次日交叉设计}
+次日核心由Daily2Daily和Intraday60m2Daily分别运行B、D、E构成，均为69股共享LSTM、五窗口与种子42。两个输入任务在相同次日标签和74,428个合资格键上比较。预定的四项核心比较为：日频B到D、日内B到D、B下日频到日内，以及D下日频到日内。四者分别回答行业增量和时间分辨率增量，不通过把不同目标任务的绝对损失相减来衡量频率价值。
+
+E在两类输入中的作用是容量补充诊断。D优于E却未优于B，表示行业模型超过了某个冗余通道方案，但尚不能说明相对原市场基准存在行业增益。解释应同时参照B、D和E，避免只呈现对行业方案最有利的参照。
+
+\section{主损失与辅助损失}
+冻结主表的真实目标为$Y_{i,t}=\exp(z_{i,t})=\widetilde V_{i,t}+\epsilon$，预测为$\widehat Y_{i,t}=\exp(\widehat z_{i,t})$。主损失定义为
+\begin{equation}
+ L^Q_{i,t}=\frac{Y_{i,t}}{\widehat Y_{i,t}}-\log\frac{Y_{i,t}}{\widehat Y_{i,t}}-1
+ =\exp(z_{i,t}-\widehat z_{i,t})-(z_{i,t}-\widehat z_{i,t})-1.
+\end{equation}
+这里没有在预测指数还原后再减去$\epsilon$，也没有对损失额外截尾。为便于语言表述，后文仍称其为RV预测损失，但应记住该评分对应已处理正目标，而非直接针对未截尾的潜在方差。
+
+辅助指标为$L^M_{i,t}=(z_{i,t}-\widehat z_{i,t})^2$。两者均越低越好，但关注不同误差。若预测远低于真实RV，QLIKE的指数项可产生很大惩罚；log-MSE则对正负对数误差对称。因而QLIKE改善而log-MSE恶化，或相反，都应分别报告，不能用更有利的指标替换预先确定的主指标。
+
+\section{股票等权、共同键与改善方向}
+令$\mathcal K_i$为股票$i$在各比较模型中完全相同的评价键集合，先计算$\bar L_i=|\mathcal K_i|^{-1}\sum_{t\in\mathcal K_i}L_{i,t}$，再跨股票平均：
+\begin{equation}
+ \bar L=\frac{1}{N}\sum_{i=1}^{N}\bar L_i,\qquad
+ \Delta_{B\to D}=\frac{1}{N}\sum_{i=1}^{N}\frac{1}{|\mathcal K_i|}
+ \sum_{t\in\mathcal K_i}(L^B_{i,t}-L^D_{i,t}).
+\end{equation}
+全文规定正$\Delta$为扩展方案改善。这样避免记录数较多的股票获得更大总体权重。共享训练中的样本堆叠仍按观测拟合，训练目标权重与最终股票等权评价并非完全相同，解释时予以区分。
+
+共同键至少包括股票、预测原点、目标日期、日内位置以及窗口。每个比较必须验证键唯一、标签一致和完整覆盖；若缺失或重复则报错，不通过取不加说明的交集解决。主表报告的是相对于冻结合资格记录的预测覆盖，并不表示全部市场时钟、零目标或全部A股均已被覆盖。
+
+\section{同步日期块推断与多重比较}
+股票在同一天受到共同冲击，直接将每个股票区间当成独立样本会低估不确定性。依赖数据的分块重采样具有一般方法基础\cite{kunsch1989}。本文以交易日为单位做同步循环日期块重采样：所有股票共享抽到的日期序列，日期内部保留完整区间记录；每次重采样重新计算各股损失和与记录数，再作股票等权平均。主块长为5个交易日，重复5,000次，以2.5\%和97.5\%分位数构造区间。补充块长为1和10日。
+
+双侧$p$值使用中心化重采样统计量与观测均值比较，并采用加一修正：
+\begin{equation}
+ \widehat p=\frac{1+\sum_{b=1}^{B}\ind(|\Delta^{*(b)}-\widehat\Delta|\geq|\widehat\Delta|)}{B+1},\quad B=5000.
+\end{equation}
+它是当前重采样方案下的近似推断，不把重采样次数当成新的独立市场样本。30分钟OLS、LSTM的B/D形成两项主比较族；次日四项预定比较形成独立主比较族。各族使用Holm逐步校正，容量、细行业和压力测试作为探索性证据。原始$p$值、校正值及区间均保留。
+
+旧81股报告另提供DM及MCS。DM若先做股票日内平均、再每日跨股平均，其均值差与全样本逐股等权主表未必相同，不能混用。MCS的保留集合取决于候选数量及损失方差，模型被保留不意味着平均损失最低。本文主结论以固定对照的效应量与区间为核心，DM、MCS作为补充。
+
+\section{一致性与稳健性检验的范围}
+本轮保留原训练和预处理，使用既有预测复算，依次检查：损失重算与覆盖；块长度敏感性；辅助指标；五窗方向；逐股与行业改善比例；板块和流动性差异；逐一留出股票或行业；极端损失与极端日期集中度；以及E等宽对照。每项检验的目的在于确定结论的稳定范围，而非要求所有指标和所有组别都显著。
+
+新增的尾部日期压力测试对一组比较的两个模型使用同一组被标记日期，不删除某个模型独有的坏预测。它是了解结果是否由极少数困难日期推动的事后诊断，原完整样本主表仍保留。由于历史测试已被查看，这些复核不构成新独立验证集；本文对其使用“探索性样本外证据”的准确表述。
+
+\chapter{固定81股的基准实证结果}
+\section{不同频率的描述性共同性}
+本文按既有测量口径报告共同性，不在本轮新增净化或预处理重训。对每月每只股票，以水平RV回归于同月固定81股的水平RV算术均值，回归含截距：
+\begin{equation}
+ V_{i,t}=\alpha_{i,m}+\beta_{i,m}\overline V_t+u_{i,t},\qquad
+ \overline V_t=\frac{1}{81}\sum_{j=1}^{81}V_{j,t}.
+\end{equation}
+调整$R^2$为$1-(1-R^2)(n-1)/(n-2)$，先在月内跨股等权，再比较共同的104个月。此处市场为水平RV均值，区别于预测输入的log-RV均值；日内实现由存储log-RV取指数而含$\epsilon$，日频为已处理的日RV水平。本文不将其与原文记号中不同变换口径的数值直接视为同一尺度。
+
+%<AUTO:commonality_table>
+\begin{table}[htbp]\centering\footnotesize
+\caption{相同104个月上的共同性比较}
+\begin{tabular}{lrrrr}\toprule
+频率 & 平均调整$R^2$ & 月度标准差 & 较日频差 & 95\%区间\\\midrule
+daily & 0.2428 & 0.1502 & 0.0000 & --\\
+10m & 0.4475 & 0.0678 & 0.2047 & [0.1671, 0.2454]\\
+30m & 0.5188 & 0.0683 & 0.2760 & [0.2398, 0.3148]\\
+60m & 0.5290 & 0.0701 & 0.2862 & [0.2508, 0.3249]\\
+\bottomrule\end{tabular}
+\note{均值差使用6个月非循环移动块、2,000次重采样。该设置不同于后文预测损失的5日循环块、5,000次。月度标准差不是置信区间。}
+\end{table}
+%</AUTO:commonality_table>
+%<AUTO:commonality_figure>
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}\begin{axis}[width=12cm,height=6cm,ybar,bar width=18pt,ymin=0,ymax=.65,xtick={0,1,2,3},xticklabels={日频,10分钟,30分钟,60分钟},ylabel={月度股票等权平均调整$R^2$},enlarge x limits=.25,nodes near coords,nodes near coords style={font=\small},every axis plot/.append style={fill=navy,draw=navy},ymajorgrids=true,grid style={gray!20}]
+\addplot coordinates {(0,0.24279446587003492) (1,0.4475388611595038) (2,0.5188440888004019) (3,0.5290217423490945)};\end{axis}\end{tikzpicture}
+\caption{固定81股的描述性共同性水平}\note{绘图数据与上表一致。同期解释度不等于未来预测增量。}\end{figure}
+%</AUTO:commonality_figure>
+
+日频月度平均共同性约为0.2428，10、30、60分钟分别为0.4475、0.5188、0.5290。相同104个月上，三项“日内减日频”的6个月时间块区间均为正，说明本样本的日内共同变化在该测量口径下更强。日内月度调整$R^2$的标准差也小于日频，但不同频率的月内观测数不同，不能仅据此认定潜在结构本身更稳定。
+
+时段共同性图不支持“收盘共同性最高”的概括：10分钟收盘位置在24个位置中排第24，30分钟收盘排第8，60分钟收盘排第3。共同性与OLS市场增量的分组分析也没有显示严格单调关系。这说明引入市场信息具有统计动机，但其预测价值仍需由后续样本外比较给出。
+
+\section{下一30分钟的完整模型比较}
+表\ref{tab:baseline30}保留冻结主表的全部16个已定义候选，评价基于81股、696,314个共同键。为了避免只展示最优神经网络而忽略传统基准，表中同时列示SARIMA、HAR、OLS、LASSO、XGBoost、MLP与LSTM。Single、Universal、Augmented简记为S、U、A；此处A是Augmented的缩写，区别于后文69股四组实验中的“方案A=自身共享输入”。
+
+%<AUTO:baseline30>
+\begin{table}[htbp]\centering\footnotesize
+\caption{81股下一30分钟完整模型结果}\label{tab:baseline30}
+\begin{tabular}{llrrr}\toprule
+模型 & 方案 & QLIKE & log-MSE & RU(\%)\\\midrule
+SARIMA & S & 1.149273 & 0.935838 & 0.681412\\
+HAR & S & 0.515734 & 0.534471 & 2.553929\\
+HAR & U & 0.533505 & 0.559436 & 2.522464\\
+HAR & A & 0.376521 & 0.476268 & 3.028860\\
+OLS & S & 0.351906 & 0.456654 & 3.099655\\
+OLS & U & 0.372903 & 0.463206 & 3.028571\\
+OLS & A & 0.299948 & 0.418642 & 3.258595\\
+LASSO & S & 7.083024 & 0.462253 & -23.733619\\
+LASSO & U & 0.430580 & 0.461995 & 2.815383\\
+XGBOOST & S & 0.236861 & 0.381782 & 3.455528\\
+XGBOOST & U & 0.211718 & 0.329704 & 3.507228\\
+XGBOOST & A & 0.212308 & 0.333255 & 3.507262\\
+MLP & U & 0.210893 & 0.327143 & 3.507617\\
+MLP & A & 0.211596 & 0.330027 & 3.507127\\
+LSTM & U & 0.209150 & 0.323078 & 3.511743\\
+LSTM & A & 0.207424 & 0.323568 & 3.517645\\
+\bottomrule\end{tabular}
+\note{81股，696,314个共同键。RU为无交易成本效用代理，非实际策略收益。均值排序不替代配对显著性。}
+\end{table}
+%</AUTO:baseline30>
+
+在完整候选中，LSTM Augmented的QLIKE最低，为0.207424；LSTM Universal的log-MSE最低，为0.323078。二者不同说明市场输入可能改变误差分布，而不是在每个损失维度上同时占优。XGBoost Universal的QLIKE为0.211718，MLP Universal为0.210893，与LSTM处于相近数量级；仅凭平均排名不能宣称所有模型差异均显著。
+
+传统模型显示更明显的市场通道收益。OLS从Universal的0.372903降至Augmented的0.299948，HAR从0.533505降至0.376521；但OLS和HAR的Universal并未优于Single，说明共享限制对线性模型存在代价。相较之下，XGBoost与MLP的Augmented平均QLIKE略高于Universal，表明市场增广并非普遍有效。
+
+LASSO Single的QLIKE为7.083024，远高于其log-MSE排名所暗示的差距。这与少数严重低预测以及部分未充分收敛的拟合有关。本文保留该结果和收敛信息，不截掉极端损失来改善模型排名；同时避免将其作为所有LASSO规格都无效的结论。其输入、训练窗和参数选择不同于OLS及神经网络，属于具体已实施规格的表现。
+
+\section{频率比较与次日非线性基准}
+%<AUTO:frequency_best>
+\begin{table}[htbp]\centering\footnotesize
+\caption{三个下一交易区间任务的冻结候选与最低QLIKE}
+\begin{tabular}{lrrlr}\toprule
+任务 & 候选数 & 共同键 & 最低模型 & QLIKE\\\midrule
+10分钟 & 13 & 2,085,481 & lstm universal & 0.311589\\
+30分钟 & 16 & 696,314 & lstm augmented & 0.207424\\
+60分钟 & 16 & 348,252 & lstm augmented & 0.177562\\
+\bottomrule\end{tabular}
+\end{table}
+%</AUTO:frequency_best>
+
+10分钟下一格预测中LSTM Universal的QLIKE最低，30和60分钟中LSTM Augmented最低。不同频率的目标聚合长度、记录数及零值资格不同，因此表中的绝对QLIKE不能被解释为把频率从10分钟改成60分钟就产生某个直接收益。频率内的同模型同标签对照更具有解释性；次日任务则能够在相同目标上更直接比较输入频率。
+
+%<AUTO:nextday24>
+\begingroup\footnotesize
+\begin{longtable}{lllrr}
+\caption{81股次日非线性模型的完整24项比较}\\
+\toprule
+输入 & 模型 & 方案 & QLIKE & log-MSE\\\midrule\endfirsthead
+\multicolumn{5}{c}{81股次日非线性模型的完整24项比较（续）}\\\toprule
+输入 & 模型 & 方案 & QLIKE & log-MSE\\\midrule\endhead
+\bottomrule\endfoot
+日频至次日 & LSTM & A & 0.110451 & 0.186694\\
+日频至次日 & LSTM & U & 0.113118 & 0.187588\\
+日频至次日 & MLP & A & 0.117196 & 0.191068\\
+日频至次日 & MLP & U & 0.114043 & 0.189216\\
+日频至次日 & XGBOOST & A & 0.119858 & 0.217347\\
+日频至次日 & XGBOOST & U & 0.114744 & 0.194356\\
+10分至次日 & LSTM & A & 0.111124 & 0.185165\\
+10分至次日 & LSTM & U & 0.112571 & 0.184735\\
+10分至次日 & MLP & A & 0.113942 & 0.189397\\
+10分至次日 & MLP & U & 0.113223 & 0.185252\\
+10分至次日 & XGBOOST & A & 0.116544 & 0.202010\\
+10分至次日 & XGBOOST & U & 0.114449 & 0.187657\\
+30分至次日 & LSTM & A & 0.109556 & 0.182551\\
+30分至次日 & LSTM & U & 0.110698 & 0.181975\\
+30分至次日 & MLP & A & 0.114846 & 0.190965\\
+30分至次日 & MLP & U & 0.113661 & 0.185073\\
+30分至次日 & XGBOOST & A & 0.116042 & 0.203297\\
+30分至次日 & XGBOOST & U & 0.113750 & 0.188130\\
+60分至次日 & LSTM & A & 0.108330 & 0.182053\\
+60分至次日 & LSTM & U & 0.109776 & 0.182263\\
+60分至次日 & MLP & A & 0.117629 & 0.192048\\
+60分至次日 & MLP & U & 0.132238 & 0.187400\\
+60分至次日 & XGBOOST & A & 0.116427 & 0.206624\\
+60分至次日 & XGBOOST & U & 0.113906 & 0.189178\\
+\end{longtable}\endgroup
+\note{所有方案同87,388个次日评价键。日内输入保留此前19日与当日分段；这里A表示Augmented。}
+%</AUTO:nextday24>
+
+次日非线性比较基于81股、87,388个共同预测键。Daily2Daily及10、30、60分钟Intraday2Daily中，最低QLIKE分别为LSTM Augmented的0.110451、0.111124、0.109556、0.108330。60分钟方案优于日频，而10分钟方案略差，显示更高分辨率并非单调有益。LSTM相对同任务同方案MLP的平均损失方向一致改善，但旧报告中的QLIKE显著性集中在部分市场增广任务；本文不把方向一致写成所有比较均显著。
+
+MLP和XGBoost也包含在完整表中。对MLP，市场输入未在日频及部分日内任务中提供收益；XGBoost的Universal在相同任务内往往优于Augmented。上述结果进一步支持分别讨论模型结构与信息通道，而非将所有机器学习方法归为同一种共同信息利用方式。
+
+\section{传统次日模型与尾部风险}
+OLS、HAR及LASSO的部分日内至次日规格出现较大的QLIKE。30分钟OLS/HAR最佳线性增广规格的QLIKE仍达到百量级，而log-MSE大致为0.26。这种尺度差异来自QLIKE对少数严重低估的强惩罚，不能简单归因于全体预测都以同样幅度恶化。附录保留全频率候选与股票中位数、P90等补充字段，以区分典型股票表现与尾部贡献。
+
+SHAR/HARQ在本样本中也没有表现出日内输入普遍优于日频的规律。Daily2Daily HARQ Single的QLIKE为0.127705，日内10、30、60分钟最佳HARQ分别为1.509435、7.054807、6.034042。该结果反映具体变换、样本与线性规格下的适用边界，不构成对半方差或RQ信息本身无效的普遍证明。
+
+日频ARIMA(1,1,1)为8.027744的QLIKE同样受到极端低预测影响。传统模型的负面结果提醒研究者关注预测的正值还原与尾部，但本次完整基准保持既定处理，不用额外截断输出事后改变排名。后续若改进预测下界或目标变换，应单独定义新实验版本。
+
+\section{开收盘信息、效用代理及迁移补充}
+既有60分钟LSTM Augmented次日消融将指定时段从输入中移除后重新训练。完整模型QLIKE为0.108330；移除开盘、收盘、午后首段后分别为0.116688、0.110657、0.109766。开盘移除带来的损失增加为0.008358，约为收盘移除的3.6倍，配对证据支持该任务中开盘输入具有更高增量价值。该结论对应指定架构和输入组织，不推断开盘信息对所有模型或所有市场状态都更重要。
+
+%<AUTO:ablation_table>
+\begin{table}[htbp]\centering\footnotesize
+\caption{既有60分钟LSTM次日重训消融}
+\begin{tabular}{lrr}\toprule
+规格 & QLIKE & 相对完整模型恶化\\\midrule
+完整模型 & 0.108330 & 0.000000\\
+移除午后首段 & 0.109766 & 0.001436\\
+移除收盘 & 0.110657 & 0.002327\\
+移除开盘 & 0.116688 & 0.008358\\
+\bottomrule\end{tabular}
+\note{既有已完成重训产物，本轮未重训。开盘与收盘的直接区间依据旧报告日度损失序列，与全样本股票等权差的权重不完全相同。}
+\end{table}
+%</AUTO:ablation_table>
+
+为与参照论文衔接，旧基准计算无交易成本实现效用RU。令$e=z-\widehat z$，其逐记录百分数为
+\begin{equation}
+ RU=100\left[\frac{SR^2}{\gamma}\exp(e/2)-\frac{SR^2}{2\gamma}\exp(e)\right],
+ \quad SR=0.4,\quad\gamma=2.
+\end{equation}
+然后先股内平均、再跨股等权，完美预测的锚点为4\%。RU依赖固定的风险收益假定，且未扣交易成本，不能与真实股票策略收益率等同。缺少买卖报价时不生成RU-TC。
+
+项目还完成过16只2021年上市池外股票的60分钟迁移试产。该补充同时含上市后样本与截至研究期末仍有数据的可用性要求，存在选择限制，只作为探索性迁移证据。它不构成完全时点可得的新股票池独立验证，也不替代本文69股固定输入对照。
+
+\chapter{行业增量与次日交叉实验结果}
+\section{69股统一训练池的总体表现}
+本章的所有方案采用相同69股训练和评价集合，30分钟共同键为592,783条，次日共同键为74,428条。A、B、C、D、E的含义按表\ref{tab:design}固定。各方案完成五个窗口，主种子均为42；OLS四组共20项拟合，30分钟LSTM五组25项，两个次日任务的LSTM各三组共30项，总计75项。
+
+%<AUTO:core_summary>
+\begingroup\footnotesize
+\begin{longtable}{lllrr}
+\caption{69股所有核心输入方案的平均损失}\\
+\toprule
+任务 & 模型 & 方案 & QLIKE & log-MSE\\\midrule\endfirsthead
+\multicolumn{5}{c}{69股所有核心输入方案的平均损失（续）}\\\toprule
+任务 & 模型 & 方案 & QLIKE & log-MSE\\\midrule\endhead
+\bottomrule\endfoot
+下一30分钟 & LSTM & A & 0.215218 & 0.330613\\
+下一30分钟 & LSTM & B & 0.213334 & 0.331861\\
+下一30分钟 & LSTM & C & 0.213072 & 0.330236\\
+下一30分钟 & LSTM & D & 0.214087 & 0.331096\\
+下一30分钟 & LSTM & E & 0.212121 & 0.331887\\
+下一30分钟 & OLS & A & 0.383158 & 0.479661\\
+下一30分钟 & OLS & B & 0.307668 & 0.430335\\
+下一30分钟 & OLS & C & 0.315102 & 0.437556\\
+下一30分钟 & OLS & D & 0.303546 & 0.427127\\
+日频至次日 & LSTM & B & 0.111596 & 0.189153\\
+日频至次日 & LSTM & D & 0.111796 & 0.190010\\
+日频至次日 & LSTM & E & 0.113004 & 0.189435\\
+60分至次日 & LSTM & B & 0.109026 & 0.185435\\
+60分至次日 & LSTM & D & 0.109039 & 0.185282\\
+60分至次日 & LSTM & E & 0.109999 & 0.185938\\
+\end{longtable}\endgroup
+%</AUTO:core_summary>
+
+OLS自身共享基准A的QLIKE为0.383158，B为0.307668，C为0.315102，D为0.303546。市场与行业相对自身历史均提供改善，联合输入最低。LSTM的数值较接近：A为0.215218，B为0.213334，C为0.213072，D为0.214087，E为0.212121。LSTM的行业联合输入并未取得最低损失，不能从OLS的方向直接推出神经网络的方向。
+
+\section{控制市场后的行业增量}
+%<AUTO:primary_comparisons>
+\begin{table}[htbp]\centering\footnotesize
+\caption{六项核心比较：QLIKE改善及推断}
+\begin{tabular}{lrrrr}\toprule
+比较 & 改善 & 95\%区间 & Holm $p$ & 改善股\\\midrule
+30分OLS B$\to$D & 0.004122 & [0.002054, 0.006740] & 0.0060 & 49/69\\
+30分LSTM B$\to$D & -0.000753 & [-0.001734, 0.000178] & 0.1188 & 26/69\\
+日频 B$\to$D & -0.000200 & [-0.000806, 0.000370] & 1.0000 & 31/69\\
+日内60分 B$\to$D & -0.000013 & [-0.000726, 0.000780] & 1.0000 & 34/69\\
+日频$\to$日内：B & 0.002570 & [0.000947, 0.004540] & 0.0352 & 48/69\\
+日频$\to$日内：D & 0.002757 & [0.000916, 0.005197] & 0.0462 & 50/69\\
+\bottomrule\end{tabular}
+\note{区间为逐项95\%区间；Holm调整主比较族的$p$值，不把单项区间称为联合覆盖区间。30分钟两项与次日四项分别校正。}
+\end{table}
+%</AUTO:primary_comparisons>
+%<AUTO:primary_figure>
+\begin{figure}[htbp]\centering\begin{tikzpicture}
+\begin{axis}[width=13cm,height=6cm,xtick={0,1,2,3,4,5},xticklabels={OLS行业,LSTM行业,日频行业,日内行业,分辨率B,分辨率D},x tick label style={rotate=18,anchor=east,font=\footnotesize},ylabel={股票等权QLIKE改善},ymajorgrids=true,grid style={gray!20},enlarge x limits=.12]
+\addplot[only marks,mark=*,color=navy,error bars/.cd,y dir=both,y explicit] coordinates {(0,0.004122225855320806) += (0,0.0026173781756915803) -= (0,0.0020680827684539417) (1,-0.0007530884800565114) += (0,0.0009310280063076386) -= (0,0.0009810947120844414) (2,-0.00019966734755176346) += (0,0.0005698879560515527) -= (0,0.0006065005275238456) (3,-0.000012664043761939887) += (0,0.0007924410513523732) -= (0,0.0007132182816845877) (4,0.0025702980825305123) += (0,0.0019700116442964988) -= (0,0.001623180452608682) (5,0.0027573013863203366) += (0,0.002439704353914975) -= (0,0.0018416321763672285)};
+\addplot[gray,domain=-.4:5.4] {0};\end{axis}\end{tikzpicture}
+\caption{核心比较的5日块95\%区间}\note{正值表示扩展模型改善。分辨率B/D为日频输入损失减日内60分钟输入损失。}\end{figure}
+%</AUTO:primary_figure>
+
+OLS的B到D改善为0.004122，相对于B约为1.34\%，95\%区间为[0.002054, 0.006740]，两项30分钟主比较的Holm校正$p=0.006$。逐股中位改善为0.002191，49/69只股票改善，五窗均为正。这些结果共同表明，行业输入在该线性模型中具有覆盖较广的条件预测收益，而不只是某个单一股票的平均贡献。
+
+LSTM的对应改善为$-0.000753$，区间[-0.001734, 0.000178]跨零，校正$p=0.119$。逐股中位数为$-0.000518$，26/69股改善，只有两窗为正。准确的结论是没有稳定的正行业增量证据，而不是统计上证明行业信息严格无效。与此同时，log-MSE改善为0.000765，方向与QLIKE不同，表明行业输入对误差形态的影响需要结合指标解释。
+
+\section{未控制市场的行业输入与容量对照}
+LSTM A到C的QLIKE改善为0.002146，95\%区间为[0.001134, 0.003280]，56/69股改善。它说明同行序列相较于自身信息可提供预测价值，但不能据此认定行业特有信息在市场之外仍有收益。B到D未显示稳定改善，与A到C改善并不矛盾；行业序列可能包含与市场重叠的共同成分。
+
+%<AUTO:capacity_table>
+\begin{table}[htbp]\centering\footnotesize
+\caption{LSTM等宽容量补充比较}
+\begin{tabular}{lrrr}\toprule
+比较 & 改善 & 95\%区间 & 改善股\\\midrule
+30分LSTM B$\to$E & 0.001213 & [0.000078, 0.002335] & 47/69\\
+30分LSTM E$\to$D & -0.001966 & [-0.003150, -0.000962] & 12/69\\
+日频 B$\to$E & -0.001408 & [-0.001996, -0.000857] & 5/69\\
+日频 E$\to$D & 0.001208 & [0.000801, 0.001631] & 60/69\\
+日内60分 B$\to$E & -0.000973 & [-0.002122, 0.000032] & 24/69\\
+日内60分 E$\to$D & 0.000961 & [0.000335, 0.001790] & 58/69\\
+\bottomrule\end{tabular}
+\note{全部作为探索性比较，不从中选择有利参照替代B/D主比较。}
+\end{table}
+%</AUTO:capacity_table>
+
+30分钟LSTM中，B到E的QLIKE改善为0.001213，E到D为$-0.001966$。重复市场输入没有增加独立信息，却改变了网络的参数化和优化。E优于D，因此当前结果不支持将D与其他窄输入方案的差异简单归因于行业信息。此比较为探索性，并且只在一个随机初始化下实施，不能完整识别冗余通道为何改善或损害优化。
+
+次日任务中，重复市场E比B差，而D比E好。若只呈现D到E比较，容易造成行业增量为正的印象；联合B到D可见，日频和日内方案的行业通道均尚未超过原市场基准。这说明设置多个合理参照、同时保留负面结果，对于解释神经网络信息增量十分必要。
+
+\section{日内输入的次日预测价值}
+Daily2Daily B的QLIKE为0.111596，Intraday60m2Daily B为0.109026，改善0.002570，约为2.30\%。D方案中对应数值为0.111796和0.109039，改善0.002757，约为2.47\%。两者95\%区间为正，次日四项主比较内Holm校正$p$分别为0.035和0.046。
+
+该收益分别覆盖48/69和50/69只股票，B下四窗、D下三窗为正。因此，日内时间信息的收益具有较广横截面覆盖，但不是每个时期都稳定为正。更重要的是，行业增量在两种输入下均接近零，而日内增量在加入行业后仍存在。这支持把行业类别信息和日内时间配置视为不同维度，当前证据未显示行业通道能够吸收全部日内收益。
+
+%<AUTO:nextday_figure>
+\begin{figure}[htbp]\centering\begin{tikzpicture}\begin{axis}[width=11cm,height=6cm,xtick={0,1},xticklabels={日频20位置,日内23位置},ylabel={股票等权QLIKE},enlarge x limits=.2,ymajorgrids=true,grid style={gray!20},legend style={at={(.98,.98)},anchor=north east}]
+\addplot[color=navy,mark=*,thick] coordinates {(0,0.11159619432273962) (1,0.1090258962402091)};\addlegendentry{方案B}
+\addplot[color=rust,mark=*,thick] coordinates {(0,0.1117958616702914) (1,0.10903856028397105)};\addlegendentry{方案D}
+\end{axis}\end{tikzpicture}\caption{69股同标签次日输入交叉比较}\note{线段连接两个输入方案的总体均值，并非时间序列。}\end{figure}
+%</AUTO:nextday_figure>
+
+\section{新旧行业实验的衔接与不可比因素}
+旧行业分别训练结果显示，在共同69股上市场LSTM方案优于行业LSTM方案，但该比较同时改变共享范围与输入。新实验固定69股共享训练后，OLS得到行业补充收益，LSTM未得到稳定收益。两组结果共同支持“行业变量的作用取决于模型与控制条件”，而不是简单得出行业平均永远替代不了市场平均。
+
+旧81股LSTM限制到69股评价键后，可以作为研究衔接参照，但它与新69股模型的训练成员及batch不同。即使标签和评价股票完全相同，也不能把损失差只解释为减少训练股票的效果。本文将这一参照与固定69股内部B/D主比较区分，不将跨版本差异用于估计行业变量的独立增量。
+
+\chapter{基于已有预测的稳健性检验}
+\section{复算对象与验收结果}
+本章保留全部模型权重和预处理，仅对已有预测重新评价。首先核对冻结成员、输入与分类信息，再检查75个窗口的完成记录、预测键及检查点哈希；按$e=z-\widehat z$独立重算$\exp(e)-e-1$与$e^2$，随后对共同样本形成配对差。原主表与本次复算的数值一致性、覆盖和异常检查集中记录在复算清单中。
+
+%<AUTO:robust_validation>
+\begin{table}[htbp]\centering\footnotesize
+\caption{本次完整性验收与预测覆盖}
+\begin{tabular}{lrrrr}\toprule
+任务 & 潜在网格键 & 合资格键 & 资格排除 & 预测覆盖\\\midrule
+下一30分钟 & 596,643 & 592,783 & 3,860 & 100\%\\
+日频至次日 & 74,520 & 74,428 & 92 & 100\%\\
+60分至次日 & 74,520 & 74,428 & 92 & 100\%\\
+\bottomrule\end{tabular}
+\note{15方案、75窗；140项数值对照最大差$2.2e-16$。预测覆盖分母是合资格键。无新增训练，历史重载验收与现有文件哈希一致。}
+\end{table}
+%</AUTO:robust_validation>
+
+上述检查确认统计表可以追溯至原始预测，而不是仅重复既有表格中的数字。复算通过不代表所有模型假设已获证明；它解决数值与样本一致性问题，后续小节再讨论统计和经济解释的稳定范围。
+
+\section{日期块长度与指标敏感性}
+%<AUTO:robust_blocks>
+\begin{table}[htbp]\centering\scriptsize
+\caption{块长度敏感性：QLIKE逐项95\%区间}
+\begin{tabular}{lrrr}\toprule
+比较 & 1日块 & 5日块 & 10日块\\\midrule
+30分OLS B$\to$D & [0.002511, 0.006468] & [0.002054, 0.006740] & [0.001801, 0.006998]\\
+30分LSTM B$\to$D & [-0.001800, 0.000139] & [-0.001734, 0.000178] & [-0.001784, 0.000287]\\
+日频 B$\to$D & [-0.000722, 0.000325] & [-0.000806, 0.000370] & [-0.000855, 0.000400]\\
+日内60分 B$\to$D & [-0.000705, 0.000743] & [-0.000726, 0.000780] & [-0.000785, 0.000825]\\
+日频$\to$日内：B & [0.001061, 0.004341] & [0.000947, 0.004540] & [0.000921, 0.004642]\\
+日频$\to$日内：D & [0.001211, 0.004505] & [0.000916, 0.005197] & [0.000764, 0.005394]\\
+\bottomrule\end{tabular}
+\note{每种块长均5,000次同步循环日期块。补充块长不替换5日主设定。}
+\end{table}
+%</AUTO:robust_blocks>
+%<AUTO:robust_metrics>
+\begin{table}[htbp]\centering\footnotesize
+\caption{指标敏感性：log-MSE改善}
+\begin{tabular}{lrr}\toprule
+比较 & 改善 & 5日块95\%区间\\\midrule
+30分OLS B$\to$D & 0.003208 & [0.002615, 0.003753]\\
+30分LSTM B$\to$D & 0.000765 & [0.000098, 0.001455]\\
+日频 B$\to$D & -0.000857 & [-0.001679, -0.000052]\\
+日内60分 B$\to$D & 0.000153 & [-0.000862, 0.001221]\\
+日频$\to$日内：B & 0.003719 & [0.001891, 0.005736]\\
+日频$\to$日内：D & 0.004729 & [0.002839, 0.006777]\\
+\bottomrule\end{tabular}
+\note{辅助指标区间属于探索性，不使用其显著性替代主QLIKE结论。}
+\end{table}
+%</AUTO:robust_metrics>
+
+块长1日主要保留同日截面共同冲击，块长5日及10日进一步保留相邻日期的依赖。区间随块长变化而扩大或缩小，反映损失差的时间相关结构。本文关注正负方向及区间是否保持同一判断，不根据某个块长得到更有利的显著性就替换主块长。
+
+QLIKE与log-MSE的分歧尤其值得保留。行业输入在OLS中可能同时减少典型对数误差与严重低估，而LSTM的对数误差改善未必伴随主损失改善。指标敏感性说明“模型更好”必须指明损失函数；金融风险预测中严重低估的成本与一般相对误差并不相同，本文事先以QLIKE为主避免事后选指标。
+
+\section{逐股覆盖、行业覆盖与留一分析}
+%<AUTO:robust_coverage>
+\begin{table}[htbp]\centering\footnotesize
+\caption{核心收益的股票、行业与窗口覆盖}
+\begin{tabular}{lrrrr}\toprule
+比较 & 改善股 & 正向行业 & 正向窗口 & 逐股中位改善\\\midrule
+30分OLS B$\to$D & 49/69 & 11/15 & 5/5 & 0.002191\\
+30分LSTM B$\to$D & 26/69 & 4/15 & 2/5 & -0.000518\\
+日频 B$\to$D & 31/69 & 5/15 & 3/5 & -0.000198\\
+日内60分 B$\to$D & 34/69 & 9/15 & 2/5 & -0.000021\\
+日频$\to$日内：B & 48/69 & 11/15 & 4/5 & 0.001524\\
+日频$\to$日内：D & 50/69 & 14/15 & 3/5 & 0.001323\\
+\bottomrule\end{tabular}
+\end{table}
+%</AUTO:robust_coverage>
+%<AUTO:robust_leaveone>
+\begin{table}[htbp]\centering\scriptsize
+\caption{逐一留出的QLIKE改善范围}
+\begin{tabular}{lrrr}\toprule
+比较 & 留一股票 & 留一行业 & 留一窗口\\\midrule
+30分OLS B$\to$D & [0.002867, 0.004564] & [0.002395, 0.004654] & [0.002360, 0.004978]\\
+30分LSTM B$\to$D & [-0.000809, -0.000650] & [-0.001043, -0.000566] & [-0.001962, 0.000247]\\
+日频 B$\to$D & [-0.000251, -0.000134] & [-0.000385, -0.000099] & [-0.000651, 0.000284]\\
+日内60分 B$\to$D & [-0.000074, 0.000070] & [-0.000146, 0.000154] & [-0.000447, 0.000407]\\
+日频$\to$日内：B & [0.002221, 0.002679] & [0.001783, 0.002912] & [0.000712, 0.003253]\\
+日频$\to$日内：D & [0.002443, 0.002857] & [0.002319, 0.003070] & [0.000549, 0.003605]\\
+\bottomrule\end{tabular}
+\note{范围为每次留出后的点估计最小值与最大值，不是置信区间；模型没有重新估计。}
+\end{table}
+%</AUTO:robust_leaveone>
+
+逐股改善占比和中位数用于判断均值是否具有代表性，留一结果则检验结论是否依赖某个成员。留出行业时直接移除该行业股票的评价贡献，未重新训练剩余股票的模型，因此它衡量的是评价集中度，不是重新估计后的行业外推性能。行业覆盖也受组内股票数影响，小行业结果应保持探索性定位。
+
+\section{板块与流动性分组}
+%<AUTO:robust_groups>
+\begingroup\footnotesize
+\begin{longtable}{llrrr}
+\caption{30分钟行业增量的板块与流动性分组}\\
+\toprule
+模型 & 类别 & 股数 & 改善 & 95\%区间\\\midrule\endfirsthead
+\multicolumn{5}{c}{30分钟行业增量的板块与流动性分组（续）}\\\toprule
+模型 & 类别 & 股数 & 改善 & 95\%区间\\\midrule\endhead
+\bottomrule\endfoot
+OLS & 主板 & 59 & 0.004659 & [0.002410, 0.007664]\\
+OLS & 创业板 & 10 & 0.000955 & [-0.001291, 0.002488]\\
+OLS & 中组（池内） & 24 & 0.001361 & [-0.000292, 0.002765]\\
+OLS & 低组（池内） & 23 & 0.008931 & [0.004097, 0.016339]\\
+OLS & 高组（池内） & 22 & 0.002107 & [0.000858, 0.003379]\\
+LSTM & 主板 & 59 & -0.000812 & [-0.001751, 0.000103]\\
+LSTM & 创业板 & 10 & -0.000403 & [-0.001895, 0.000992]\\
+LSTM & 中组（池内） & 24 & -0.000981 & [-0.002140, 0.000147]\\
+LSTM & 低组（池内） & 23 & -0.000905 & [-0.002067, 0.000307]\\
+LSTM & 高组（池内） & 22 & -0.000345 & [-0.001548, 0.000776]\\
+\end{longtable}\endgroup
+\note{高、中、低均为固定高流动性池内部组别；细行业结果见附录。}
+%</AUTO:robust_groups>
+%<AUTO:robust_contrasts>
+\begingroup\scriptsize
+\begin{longtable}{llrr}
+\caption{直接组间改善差（探索性）}\\
+\toprule
+比较 & 组间方向 & 改善差 & 95\%区间\\\midrule\endfirsthead
+\multicolumn{4}{c}{直接组间改善差（探索性）（续）}\\\toprule
+比较 & 组间方向 & 改善差 & 95\%区间\\\midrule\endhead
+\bottomrule\endfoot
+30分OLS B$\to$D & 创业板$-$主板 & -0.003704 & [-0.006913, -0.001103]\\
+30分OLS B$\to$D & 高组（池内）$-$低组（池内） & -0.006824 & [-0.014220, -0.002046]\\
+30分LSTM B$\to$D & 创业板$-$主板 & 0.000410 & [-0.000654, 0.001453]\\
+30分LSTM B$\to$D & 高组（池内）$-$低组（池内） & 0.000560 & [-0.000893, 0.001816]\\
+日频 B$\to$D & 创业板$-$主板 & 0.000051 & [-0.000914, 0.000998]\\
+日频 B$\to$D & 高组（池内）$-$低组（池内） & -0.001135 & [-0.002139, -0.000184]\\
+日内60分 B$\to$D & 创业板$-$主板 & -0.002575 & [-0.003932, -0.001239]\\
+日内60分 B$\to$D & 高组（池内）$-$低组（池内） & 0.002224 & [0.001186, 0.003339]\\
+日频$\to$日内：B & 创业板$-$主板 & -0.000042 & [-0.003128, 0.002751]\\
+日频$\to$日内：B & 高组（池内）$-$低组（池内） & -0.003274 & [-0.005882, -0.000627]\\
+日频$\to$日内：D & 创业板$-$主板 & -0.002668 & [-0.005885, 0.000189]\\
+日频$\to$日内：D & 高组（池内）$-$低组（池内） & 0.000085 & [-0.002078, 0.002403]\\
+\end{longtable}\endgroup
+\note{本表板块方向为创业板减主板，流动性方向为高组减低组。正值表示前一组改善更大。未作所有探索性比较的联合校正。}
+%</AUTO:robust_contrasts>
+
+分组平均与区间能够展示条件异质性，但“高组显著、低组不显著”并不自动证明高低组之间存在显著差异。因此本文另列高减低流动性及主板减创业板的直接损失改善差，并在同一日期块抽样中保留跨组共同冲击。细行业、多维分组与尾部分析的数量较多，其结果不纳入原六项主比较的确认性解释。
+
+69股样本沿用81股事前流动性分组，组内数量为高22、中24、低23，不重新分成三个23股组。主板59股、创业板10股，没有科创板。该分组限制意味着“低流动性”仅表示固定高流动性池内部的较低组，并不代表全市场低流动性股票。
+
+\section{跨窗口稳定性与尾部日期压力测试}
+%<AUTO:robust_windows>
+\begin{table}[htbp]\centering\scriptsize
+\caption{五窗口QLIKE改善方向与幅度}
+\begin{tabular}{lrrrrr}\toprule
+比较 & 窗1 & 窗2 & 窗3 & 窗4 & 窗5\\\midrule
+30分OLS B$\to$D & 0.001334 & 0.002810 & 0.002340 & 0.003071 & 0.027147\\
+30分LSTM B$\to$D & -0.000664 & -0.004073 & -0.002934 & 0.003262 & 0.003601\\
+日频 B$\to$D & 0.001298 & -0.001789 & -0.001806 & 0.000659 & 0.002450\\
+日内60分 B$\to$D & -0.001404 & -0.001002 & -0.000457 & 0.001429 & 0.004311\\
+日频$\to$日内：B & 0.002644 & 0.000959 & 0.008757 & 0.000308 & -0.004761\\
+日频$\to$日内：D & -0.000058 & 0.001746 & 0.010106 & 0.001078 & -0.002900\\
+\bottomrule\end{tabular}
+\note{窗口编号在正文从1计，对应源文件0至4。末窗较短，总体均值不是本表五列等权平均。}
+\end{table}
+%</AUTO:robust_windows>
+%<AUTO:robust_window_figure>
+\begin{figure}[htbp]\centering\begin{tikzpicture}\begin{axis}[width=13cm,height=6cm,xtick={1,2,3,4,5},xlabel={测试窗口},ylabel={QLIKE改善},ymajorgrids=true,grid style={gray!20},legend style={at={(.02,.98)},anchor=north west,font=\small}]
+\addplot[color=navy,mark=*,thick] coordinates {(1,0.0013343000480773614) (2,0.0028100016464014696) (3,0.0023400489069318976) (4,0.0030707221066594913) (5,0.02714726794135409)};\addlegendentry{OLS行业}
+\addplot[color=rust,mark=*,thick] coordinates {(1,-0.0006635577881504457) (2,-0.004073218013725249) (3,-0.0029341146577906894) (4,0.0032616869174058255) (5,0.0036014341980484064)};\addlegendentry{LSTM行业}
+\addplot[gray,domain=1:5,forget plot] {0};\end{axis}\end{tikzpicture}\caption{30分钟行业增量的窗口差异}\end{figure}
+%</AUTO:robust_window_figure>
+%<AUTO:robust_tail>
+\begin{table}[htbp]\centering\footnotesize
+\caption{对称剔除最高1\%损失日期的压力测试}
+\begin{tabular}{lrrr}\toprule
+比较 & 完整样本 & 排除11日后 & 剩余/原改善\\\midrule
+30分OLS B$\to$D & 0.004122 & 0.003209 & 0.78\\
+30分LSTM B$\to$D & -0.000753 & -0.000519 & 0.69\\
+日频 B$\to$D & -0.000200 & 0.000098 & -0.49\\
+日内60分 B$\to$D & -0.000013 & -0.000230 & 18.16\\
+日频$\to$日内：B & 0.002570 & 0.002111 & 0.82\\
+日频$\to$日内：D & 0.002757 & 0.001803 & 0.65\\
+\bottomrule\end{tabular}
+\note{日期按两模型对称平均QLIKE选择，同步移除全部股票对应日期。比例在原改善接近零时不稳定，不作经济量解释；完整样本仍为主表。}
+\end{table}
+%</AUTO:robust_tail>
+
+五个窗口并不等长，区间任务末窗为81个预测原点日，次日任务末窗为80个原点日（最后一日缺少后续标签），因此总体效应不等于五个窗口均值的简单平均。OLS行业增量虽在所有窗口为正，最后窗口的点估计明显较大，仍需结合各窗长度与尾部分析理解累计收益。LSTM行业增量存在正负切换，次日日内增量也并非逐窗为正，故论文结论保持条件性。
+
+尾部压力测试保留完整样本结果作为主结果，额外考察对称排除最困难日期后的均值变化。若均值明显收缩，意味着尾部日期对收益贡献较大；若出现反向，则表明平均优势与常态日期优势不能等同。这种检验不为被排除日期提供实时可识别规则，也不构成可交易的日期择时策略。
+
+\section{稳健性证据的综合判定}
+%<AUTO:robust_conclusion>
+OLS的行业收益在三种块长区间中为正，留一股票、行业与窗口后的均值均保持正向，剔除11个尾部日期后仍为0.003209。LSTM的30分钟行业收益在所有块长下区间跨零，留一股票与行业后均值仍为负，而留一窗口结果可以跨越零；其log-MSE区间为正，说明指标之间存在差异。次日分辨率B与D的三种块长区间均为正，留一窗口最小改善分别为0.000712和0.000549，尾部日期剔除后仍为0.002111和0.001803。因此，日内至次日信息的总体收益具有较一致的复核支持，但并非每个窗口均为正。两个次日行业增量仍不明确，其中日频版本剔除尾部日期后转为微正，进一步说明其方向不稳定。
+%</AUTO:robust_conclusion>
+
+本轮复核没有更换样本选择方式、截尾阈值或零目标资格，没有新增种子，也没有把已查看的测试集变成新的独立样本。因而“稳健”在本文中指给定预测协议下对统计权重、日期依赖、成员与尾部集中度的稳定程度。将这些边界与结果共同报告，有助于区分得到支持的结论与仍需进一步验证的外推。
+
+\chapter{讨论、贡献与研究局限}
+\section{为什么行业信息在不同模型中表现不同}
+OLS与LSTM对行业通道的不同反应，首先说明行业收益依赖模型已有表达。OLS在自身和市场历史上的线性组合可能仍遗漏同行历史中的线性可预测成分；加入行业后，这部分关系可以直接进入回归。LSTM则已经通过多层门控组合自身与市场输入，行业平均所携带的部分信号可能与既有表示重叠。但后一解释只是与结果相容的可能性，当前实验没有直接识别网络内部的信息吸收机制。
+
+新增行业通道也改变网络优化问题。相同随机种子在不同宽度网络中不意味着完全相同的初始化路径，输入标准化和参数化会共同影响梯度。E对照显示重复已有信息也能改变损失，进一步提示必须谨慎将网络输出差异完全归因于信息内容。本文据此将“OLS存在较稳健的条件行业收益”与“LSTM行业增量尚不明确”并列，而不以其中一个模型替代另一模型的结论。
+
+静态行业平均本身也是低维代理。它将同行按等权平均压缩，不区分规模、业务关系或相关方向。没有稳定增量只说明该代理在当前模型和样本中的边际预测表现，不能推出所有行业关系建模都无价值。图网络、动态行业权重或历史关系估计可以成为后续研究，但应在相同样本和信息时点下另设对照；本文没有将这些未运行模型写入既有成果。
+
+\section{日内收益为何不等同于行业收益}
+行业信息主要扩大横截面的观察范围，日内输入主要改变同一股票及市场历史的时间配置。它们对应不同的信息维度。次日实验中，行业通道没有明显主损失收益，而日内输入在B和D下均改善，这表明时间分辨率价值并未在当前行业平均中被充分替代。
+
+日频聚合可能掩盖波动是在开盘、午后还是收盘集中发生，而日内输入保留这种配置。既有消融中开盘移除损失恶化较大，与当日早段信息具有预测价值的解释一致。然而，消融改变了输入位置与网络训练，并非对现实市场开盘活动的干预，所以只能解释为模型输入的重要性，不能直接推论某类投资者行为或政策冲击的因果效应。
+
+60分钟输入的收益也不意味着越细越好。旧81股10分钟LSTM Augmented略差于日频，而60分钟优于日频，提示细粒度信息与噪声之间存在权衡。不同区间模型还可能采用不同序列布局，频率比较因此需要同时披露架构组织。本文通过同目标的次日交叉使比较更加清楚，但不声称已经识别一个普适最优采样频率。
+
+\section{与参照论文的关系}
+本文继承了参照论文的共同信息预测框架，并在A股数据上获得部分一致、部分不同的证据。相同之处是日内共同变化较强，神经网络在多个冻结候选集合中表现较好，且日内信息可用于改善指定次日任务。差异包括市场输入对MLP与XGBoost并非普遍有益、日内传统线性规格容易受到尾部影响，以及指定LSTM消融下开盘输入的价值高于收盘。
+
+这些差异可能同时受到市场、数据、样本、目标处理、架构布局和执行参数影响，本文不将其全部归因于A股制度。原论文与作者源码还存在文本参数差异，本文明确采取代码主线或补充实现，并将实际执行参数留档。因此，与原文对比的适当表述是特定协议下的外部有效性与边界证据，而不是所有数值一一对应的严格复制。
+
+%<AUTO:contribution_table>
+\begin{table}[htbp]\centering\scriptsize
+\caption{与参照论文和作者代码的关系}
+\begin{tabular}{lll}\toprule
+内容 & 来源 & 本文增加的内容\\\midrule
+S/U/A与次日任务 & 参照论文已有 & A股适配及条件性证据\\
+HAR/OLS/LASSO/MLP & 公开源码主线 & 时钟、数据接口与执行审计\\
+LSTM/XGBoost等 & 论文参数或方程 & 可执行补充与真实参数披露\\
+69股A至D & 本研究设计 & 固定成员的行业条件增量\\
+等宽E & 本研究设计 & 重复输入参数化诊断\\
+分类与跨期覆盖 & 本研究评价 & 分组、留一与尾部证据\\
+日频/日内×行业 & 本研究交叉对照 & 共同次日标签的增量比较\\
+\bottomrule\end{tabular}
+\end{table}
+%</AUTO:contribution_table>
+
+本文的新增部分是固定训练成员后的行业条件输入对照、重复市场诊断、跨分类收益覆盖和同标签次日交叉。工程层面的Rust/Python分工、检查点与哈希是支持结果可信性的复现手段，其价值在于让读者能够复算，不作为新统计理论本身。
+
+\section{样本、评价与识别的限制}
+第一，股票池按可用基础层的全期流动性与覆盖选出，包含存续和覆盖选择，且主样本没有科创板。即使跨股票数量较多，结论仍受样本边界约束。第二，行业字段为静态分类，历史标签有效性未知，不能假定投资者在每个历史时点都知道这套分类。第三，全样本截尾与真实零目标排除保留为冻结协议的一部分，对实时预测适用性产生限制。
+
+第四，本文使用实现方差代理潜在风险，分钟采样、价格离散和基础收益边界影响测量。当前资料尚不能独立确认外部供应商和复权元信息，这一事实需要在正式提交前补齐。第五，模型超参数主要继承文献或源码，未对每类模型进行同预算全面搜索；论文比较的是明确实现的规格，不是每个算法族的理论最优性能。
+
+第六，单种子实验无法度量不同随机初始化的分布。日期块区间刻画给定预测序列上的时间抽样不确定性，不替代训练随机性分析。第七，历史测试已被反复查看，后续新增比较属于探索性；Holm校正只控制当前限定比较族，不能消除整个研究过程中的所有选择性。第八，RU未包括交易成本、约束和实际收益交易规则，预测精度不能直接转化为可实现投资收益。
+
+\section{后续研究的有限扩展}
+在当前论文范围内，已有主实验与预测复核足以形成完整的结果链条。后续扩展应针对明确未解决的问题：补齐数据来源及历史分类元信息；在尚未接触的新时期检验主要比较；若确有必要，再用历史可选择样本或训练期变换评估实时可用性。是否引入关系模型，应以能够回答新的信息问题为依据，而非单纯扩大模型列表。
+
+本文不把这些扩展的完成作为当前实证结果有效的前提，也不将其当作已完成内容。最终论文的贡献需要由已运行的对照和明确边界支持；导师反馈可以进一步决定最有价值的少量补充。
+
+\chapter{结论}
+本文研究A股个股波动预测中的共同信息，将跨股票参数共享、市场历史、LOO行业历史和日内时间分辨率分别纳入实验。固定81股提供完整模型背景，固定69股行业样本提供条件增量识别，两个次日输入任务则在共同标签上比较时间结构。所有主比较保留相同成员、评价键和改善方向，并以股票等权QLIKE为核心指标。
+
+第一，描述性共同性在本样本中具有明显频率差异，日内平均调整$R^2$高于日频；但这种同期关系不能替代预测增量检验。完整基准显示共享与市场增广的收益具有模型依赖性，LSTM在若干冻结候选集合中表现较好，市场输入对MLP与XGBoost并非普遍改善。
+
+第二，控制自身与市场历史后，行业信息对30分钟OLS提供正向预测收益。该收益覆盖49/69只股票、11/15个行业和五个窗口，并在1、5、10日块区间、留一股票、行业和窗口以及尾部日期压力测试中保持正向。该结论说明行业平均在当前线性规格中具有可复核的补充信息。
+
+第三，30分钟LSTM及两个次日LSTM任务尚无稳定的条件行业QLIKE优势。30分钟LSTM的log-MSE改善与QLIKE未改善同时存在，等宽重复市场对照又显示输入参数化可以改变结果，因此不能把增加行业通道直接视为普遍提升。
+
+第四，在同一69股、共同次日目标上，60分钟日内输入相对日频输入，在B与D下分别改善QLIKE约2.30\%和2.47\%。两项比较通过主比较族Holm校正，块长度、留一与尾部压力测试保留正向总体收益。跨窗差异依然存在，因此准确结论是指定模型与协议下日内时间信息具有较一致的总体预测价值。
+
+本文最终形成的论证是：共同信息的价值既取决于信息来源，也取决于模型与预测期限；分类覆盖和对照设计决定了平均损失差能够支持多强的结论。本文提供这一条件性关系在A股固定样本中的详细证据，并以完整方法、负面结果和可追溯产物界定贡献。
+
+\appendix
+\chapter{完整模型结果与补充表}
+\section{三个下一交易区间频率的全部候选}
+以下表格保留各频率已经完成的全部冻结候选，避免仅展示主文最优模型。S/U/A分别代表Single、Universal、Augmented。10分钟XGBoost三方案已按研究范围停止，Augmented LASSO缺少可核验实现入口；空缺不以其他模型替代，也不补造数值。
+%<AUTO:all_baselines>
+\begingroup\footnotesize
+\begin{longtable}{llrrr}
+\caption{下一10分钟全部冻结候选}\\
+\toprule
+模型 & 方案 & QLIKE & log-MSE & RU(\%)\\\midrule\endfirsthead
+\multicolumn{5}{c}{下一10分钟全部冻结候选（续）}\\\toprule
+模型 & 方案 & QLIKE & log-MSE & RU(\%)\\\midrule\endhead
+\bottomrule\endfoot
+SARIMA & S & 1269.629658 & 1.046149 & -5072.113622\\
+HAR & S & 0.721570 & 0.716333 & 1.925362\\
+HAR & U & 0.677544 & 0.740903 & 2.138480\\
+HAR & A & 0.589426 & 0.675115 & 2.391576\\
+OLS & S & 0.709440 & 0.648014 & 1.877050\\
+OLS & U & 0.555336 & 0.663184 & 2.508121\\
+OLS & A & 0.490876 & 0.616410 & 2.706433\\
+LASSO & S & 19.715526 & 0.649108 & -74.048575\\
+LASSO & U & 0.649604 & 0.661343 & 2.152410\\
+MLP & U & 0.315139 & 0.507637 & 3.270773\\
+MLP & A & 0.320020 & 0.512569 & 3.257536\\
+LSTM & U & 0.311589 & 0.501104 & 3.278842\\
+LSTM & A & 0.314761 & 0.500853 & 3.268369\\
+\end{longtable}\endgroup
+\begingroup\footnotesize
+\begin{longtable}{llrrr}
+\caption{下一30分钟全部冻结候选}\\
+\toprule
+模型 & 方案 & QLIKE & log-MSE & RU(\%)\\\midrule\endfirsthead
+\multicolumn{5}{c}{下一30分钟全部冻结候选（续）}\\\toprule
+模型 & 方案 & QLIKE & log-MSE & RU(\%)\\\midrule\endhead
+\bottomrule\endfoot
+SARIMA & S & 1.149273 & 0.935838 & 0.681412\\
+HAR & S & 0.515734 & 0.534471 & 2.553929\\
+HAR & U & 0.533505 & 0.559436 & 2.522464\\
+HAR & A & 0.376521 & 0.476268 & 3.028860\\
+OLS & S & 0.351906 & 0.456654 & 3.099655\\
+OLS & U & 0.372903 & 0.463206 & 3.028571\\
+OLS & A & 0.299948 & 0.418642 & 3.258595\\
+LASSO & S & 7.083024 & 0.462253 & -23.733619\\
+LASSO & U & 0.430580 & 0.461995 & 2.815383\\
+XGBOOST & S & 0.236861 & 0.381782 & 3.455528\\
+XGBOOST & U & 0.211718 & 0.329704 & 3.507228\\
+XGBOOST & A & 0.212308 & 0.333255 & 3.507262\\
+MLP & U & 0.210893 & 0.327143 & 3.507617\\
+MLP & A & 0.211596 & 0.330027 & 3.507127\\
+LSTM & U & 0.209150 & 0.323078 & 3.511743\\
+LSTM & A & 0.207424 & 0.323568 & 3.517645\\
+\end{longtable}\endgroup
+\begingroup\footnotesize
+\begin{longtable}{llrrr}
+\caption{下一60分钟全部冻结候选}\\
+\toprule
+模型 & 方案 & QLIKE & log-MSE & RU(\%)\\\midrule\endfirsthead
+\multicolumn{5}{c}{下一60分钟全部冻结候选（续）}\\\toprule
+模型 & 方案 & QLIKE & log-MSE & RU(\%)\\\midrule\endhead
+\bottomrule\endfoot
+SARIMA & S & 7.103492 & 0.932756 & -23.202898\\
+HAR & S & 0.531635 & 0.471777 & 2.429194\\
+HAR & U & 0.607579 & 0.498412 & 2.179510\\
+HAR & A & 0.394814 & 0.434869 & 2.922170\\
+OLS & S & 0.344889 & 0.421698 & 3.096591\\
+OLS & U & 0.385034 & 0.433354 & 2.960196\\
+OLS & A & 0.271945 & 0.378226 & 3.327803\\
+LASSO & S & 7.670827 & 0.427638 & -26.093249\\
+LASSO & U & 0.468293 & 0.427908 & 2.645709\\
+XGBOOST & S & 0.210739 & 0.346442 & 3.521004\\
+XGBOOST & U & 0.181687 & 0.285418 & 3.580427\\
+XGBOOST & A & 0.182391 & 0.290449 & 3.580824\\
+MLP & U & 0.180090 & 0.283021 & 3.583105\\
+MLP & A & 0.181555 & 0.285322 & 3.579788\\
+LSTM & U & 0.179423 & 0.279242 & 3.584293\\
+LSTM & A & 0.177562 & 0.279026 & 3.589965\\
+\end{longtable}\endgroup
+%</AUTO:all_baselines>
+
+\section{全部日内至次日候选}
+每个日内频率15个候选，共45项，使用81股、87,388个共同次日键。QLIKE的较大数值按原值保留。股票中位数用于显示典型成员表现，但不能替代股票等权均值或掩盖严重低估。
+%<AUTO:all_nextday>
+\begingroup\footnotesize
+\begin{longtable}{llrrr}
+\caption{10分钟日内至次日完整模型表}\\
+\toprule
+模型 & 方案 & QLIKE均值 & 股中位QLIKE & log-MSE\\\midrule\endfirsthead
+\multicolumn{5}{c}{10分钟日内至次日完整模型表（续）}\\\toprule
+模型 & 方案 & QLIKE均值 & 股中位QLIKE & log-MSE\\\midrule\endhead
+\bottomrule\endfoot
+LSTM & A & 0.111124 & 0.116065 & 0.185165\\
+LSTM & U & 0.112571 & 0.118333 & 0.184735\\
+MLP & U & 0.113223 & 0.115859 & 0.185252\\
+MLP & A & 0.113942 & 0.113539 & 0.189397\\
+XGBOOST & U & 0.114449 & 0.118112 & 0.187657\\
+XGBOOST & A & 0.116544 & 0.118537 & 0.202010\\
+XGBOOST & S & 0.138174 & 0.142813 & 0.246219\\
+HAR & S & 14.227320 & 0.158527 & 0.282060\\
+OLS & S & 14.734962 & 0.154541 & 0.281817\\
+HAR & A & 510.798188 & 0.161227 & 0.280489\\
+OLS & A & 643.360633 & 0.158861 & 0.277133\\
+HAR & U & 1587.691149 & 0.156063 & 0.281119\\
+OLS & U & 1899.851001 & 0.154697 & 0.278330\\
+LASSO & S & 2526.033571 & 0.269732 & 0.317885\\
+LASSO & U & 3032.958354 & 0.158411 & 0.277509\\
+\end{longtable}\endgroup
+\begingroup\footnotesize
+\begin{longtable}{llrrr}
+\caption{30分钟日内至次日完整模型表}\\
+\toprule
+模型 & 方案 & QLIKE均值 & 股中位QLIKE & log-MSE\\\midrule\endfirsthead
+\multicolumn{5}{c}{30分钟日内至次日完整模型表（续）}\\\toprule
+模型 & 方案 & QLIKE均值 & 股中位QLIKE & log-MSE\\\midrule\endhead
+\bottomrule\endfoot
+LSTM & A & 0.109556 & 0.114076 & 0.182551\\
+LSTM & U & 0.110698 & 0.115595 & 0.181975\\
+MLP & U & 0.113661 & 0.115919 & 0.185073\\
+XGBOOST & U & 0.113750 & 0.117398 & 0.188130\\
+MLP & A & 0.114846 & 0.113004 & 0.190965\\
+XGBOOST & A & 0.116042 & 0.117877 & 0.203297\\
+XGBOOST & S & 0.142164 & 0.146532 & 0.258661\\
+HAR & A & 119.101113 & 0.140492 & 0.267151\\
+OLS & A & 153.955917 & 0.139584 & 0.264477\\
+OLS & S & 179.260168 & 0.147647 & 0.267682\\
+HAR & S & 183.035984 & 0.147237 & 0.267684\\
+HAR & U & 322.979121 & 0.137872 & 0.268379\\
+OLS & U & 392.679583 & 0.136433 & 0.266276\\
+LASSO & U & 720.555558 & 0.140174 & 0.266748\\
+LASSO & S & 11549.684967 & 0.253241 & 0.298223\\
+\end{longtable}\endgroup
+\begingroup\footnotesize
+\begin{longtable}{llrrr}
+\caption{60分钟日内至次日完整模型表}\\
+\toprule
+模型 & 方案 & QLIKE均值 & 股中位QLIKE & log-MSE\\\midrule\endfirsthead
+\multicolumn{5}{c}{60分钟日内至次日完整模型表（续）}\\\toprule
+模型 & 方案 & QLIKE均值 & 股中位QLIKE & log-MSE\\\midrule\endhead
+\bottomrule\endfoot
+LSTM & A & 0.108330 & 0.112327 & 0.182053\\
+LSTM & U & 0.109776 & 0.115517 & 0.182263\\
+XGBOOST & U & 0.113906 & 0.118040 & 0.189178\\
+XGBOOST & A & 0.116427 & 0.118147 & 0.206624\\
+MLP & A & 0.117629 & 0.115461 & 0.192048\\
+MLP & U & 0.132238 & 0.118262 & 0.187400\\
+XGBOOST & S & 0.143552 & 0.144584 & 0.262548\\
+HAR & A & 59.695602 & 0.134859 & 0.257832\\
+OLS & A & 97.236818 & 0.133192 & 0.255706\\
+OLS & S & 101.936385 & 0.138528 & 0.252803\\
+HAR & S & 104.197045 & 0.137721 & 0.252576\\
+HAR & U & 122.870852 & 0.132721 & 0.259566\\
+OLS & U & 191.352036 & 0.132027 & 0.257913\\
+LASSO & U & 643.662425 & 0.137708 & 0.260277\\
+LASSO & S & 4309.091938 & 0.170905 & 0.275856\\
+\end{longtable}\endgroup
+%</AUTO:all_nextday>
+
+\section{SHAR、HARQ与日频ARIMA}
+%<AUTO:all_robust_models>
+\begingroup\footnotesize
+\begin{longtable}{lllrr}
+\caption{次日SHAR/HARQ与ARIMA完整补充结果}\\
+\toprule
+输入 & 模型 & 方案 & QLIKE & log-MSE\\\midrule\endfirsthead
+\multicolumn{5}{c}{次日SHAR/HARQ与ARIMA完整补充结果（续）}\\\toprule
+输入 & 模型 & 方案 & QLIKE & log-MSE\\\midrule\endhead
+\bottomrule\endfoot
+日频至次日 & HARQ & S & 0.127705 & 0.195056\\
+日频至次日 & HARQ & U & 0.156077 & 0.198320\\
+日频至次日 & HARQ & A & 0.161425 & 0.198009\\
+日频至次日 & SHAR & U & 0.216211 & 0.202675\\
+日频至次日 & SHAR & S & 0.228224 & 0.199550\\
+日频至次日 & SHAR & A & 0.233347 & 0.201893\\
+日频至次日 & SARIMA & S & 8.027744 & 0.220060\\
+10分至次日 & HARQ & S & 1.509435 & 0.244554\\
+10分至次日 & SHAR & S & 7.267756 & 0.303422\\
+10分至次日 & HARQ & A & 9.049863 & 0.248392\\
+10分至次日 & HARQ & U & 12.431254 & 0.250747\\
+10分至次日 & SHAR & A & 694.916405 & 0.294736\\
+10分至次日 & SHAR & U & 1613.266302 & 0.299325\\
+30分至次日 & HARQ & A & 7.054807 & 0.243553\\
+30分至次日 & HARQ & U & 9.759631 & 0.245874\\
+30分至次日 & HARQ & S & 34.785265 & 0.239984\\
+30分至次日 & SHAR & A & 72.410644 & 0.270074\\
+30分至次日 & SHAR & U & 143.634712 & 0.273806\\
+30分至次日 & SHAR & S & 193.342429 & 0.278346\\
+60分至次日 & HARQ & A & 6.034042 & 0.240381\\
+60分至次日 & HARQ & U & 8.216719 & 0.242797\\
+60分至次日 & SHAR & A & 33.305909 & 0.261198\\
+60分至次日 & HARQ & S & 43.465311 & 0.233516\\
+60分至次日 & SHAR & U & 57.800135 & 0.265066\\
+60分至次日 & SHAR & S & 174.875790 & 0.263322\\
+\end{longtable}\endgroup
+%</AUTO:all_robust_models>
+
+\section{行业分组的B/D效应}
+以下细行业结果按冻结静态标签给出，均为探索性。区间不是15个行业同时覆盖的联合置信区间。行业成员少时推断尤其依赖少数股票，需结合主文留一分析。
+%<AUTO:all_industries>
+\begingroup\footnotesize
+\begin{longtable}{llrrrr}
+\caption{30分钟OLS与LSTM的行业B/D效应}\\
+\toprule
+模型 & 行业 & 股数 & 改善股 & 改善 & 95\%区间\\\midrule\endfirsthead
+\multicolumn{6}{c}{30分钟OLS与LSTM的行业B/D效应（续）}\\\toprule
+模型 & 行业 & 股数 & 改善股 & 改善 & 95\%区间\\\midrule\endhead
+\bottomrule\endfoot
+OLS & IT设备 & 5 & 2 & 0.007445 & [0.001761, 0.016012]\\
+OLS & 元器件 & 11 & 11 & 0.006732 & [0.005127, 0.008524]\\
+OLS & 全国地产 & 2 & 2 & 0.008099 & [0.006161, 0.009998]\\
+OLS & 化学制药 & 2 & 1 & -0.001380 & [-0.003109, 0.000213]\\
+OLS & 化工原料 & 2 & 1 & 0.003394 & [-0.006148, 0.014813]\\
+OLS & 半导体 & 7 & 4 & 0.001391 & [-0.000746, 0.004490]\\
+OLS & 家用电器 & 2 & 0 & -0.013682 & [-0.016358, -0.011273]\\
+OLS & 小金属 & 5 & 4 & 0.001634 & [0.000112, 0.003115]\\
+OLS & 汽车整车 & 4 & 3 & 0.001466 & [-0.000301, 0.003451]\\
+OLS & 电气设备 & 6 & 5 & 0.004414 & [0.001936, 0.007833]\\
+OLS & 白酒 & 4 & 1 & -0.004092 & [-0.008320, -0.001501]\\
+OLS & 证券 & 3 & 1 & -0.003550 & [-0.011616, 0.001268]\\
+OLS & 软件服务 & 5 & 3 & 0.000929 & [-0.010404, 0.009591]\\
+OLS & 通信设备 & 6 & 6 & 0.022261 & [0.010399, 0.044601]\\
+OLS & 银行 & 5 & 5 & 0.003771 & [0.002902, 0.004615]\\
+LSTM & IT设备 & 5 & 0 & -0.003144 & [-0.005165, -0.001224]\\
+LSTM & 元器件 & 11 & 6 & 0.000773 & [-0.000385, 0.002075]\\
+LSTM & 全国地产 & 2 & 0 & -0.003307 & [-0.006031, -0.001430]\\
+LSTM & 化学制药 & 2 & 0 & -0.001018 & [-0.003700, 0.001420]\\
+LSTM & 化工原料 & 2 & 0 & -0.001151 & [-0.003938, 0.001501]\\
+LSTM & 半导体 & 7 & 2 & -0.000434 & [-0.002196, 0.001531]\\
+LSTM & 家用电器 & 2 & 0 & -0.003398 & [-0.007106, -0.000701]\\
+LSTM & 小金属 & 5 & 3 & -0.001497 & [-0.004444, 0.000913]\\
+LSTM & 汽车整车 & 4 & 1 & -0.001748 & [-0.003741, 0.000285]\\
+LSTM & 电气设备 & 6 & 3 & -0.000838 & [-0.002566, 0.000828]\\
+LSTM & 白酒 & 4 & 2 & -0.000448 & [-0.002700, 0.001713]\\
+LSTM & 证券 & 3 & 3 & 0.001278 & [-0.000658, 0.003313]\\
+LSTM & 软件服务 & 5 & 0 & -0.002465 & [-0.005946, 0.001402]\\
+LSTM & 通信设备 & 6 & 4 & 0.000786 & [-0.000968, 0.002666]\\
+LSTM & 银行 & 5 & 2 & 0.000222 & [-0.000472, 0.000960]\\
+\end{longtable}\endgroup
+%</AUTO:all_industries>
+
+\chapter{样本与训练细节}
+\section{69股行业核心成员}
+%<AUTO:members>
+\begingroup\footnotesize
+\begin{longtable}{llrll}
+\caption{行业核心69股成员及冻结分类}\\
+\toprule
+代码 & 行业 & 行业股数 & 板块 & 流动性\\\midrule\endfirsthead
+\multicolumn{5}{c}{行业核心69股成员及冻结分类（续）}\\\toprule
+代码 & 行业 & 行业股数 & 板块 & 流动性\\\midrule\endhead
+\bottomrule\endfoot
+000001.SZ & 银行 & 5 & 主板 & 中组（池内）\\
+000002.SZ & 全国地产 & 2 & 主板 & 高组（池内）\\
+000066.SZ & IT设备 & 5 & 主板 & 低组（池内）\\
+000100.SZ & 元器件 & 11 & 主板 & 中组（池内）\\
+000568.SZ & 白酒 & 4 & 主板 & 高组（池内）\\
+000625.SZ & 汽车整车 & 4 & 主板 & 中组（池内）\\
+000651.SZ & 家用电器 & 2 & 主板 & 高组（池内）\\
+000725.SZ & 元器件 & 11 & 主板 & 高组（池内）\\
+000858.SZ & 白酒 & 4 & 主板 & 高组（池内）\\
+000938.SZ & IT设备 & 5 & 主板 & 低组（池内）\\
+000977.SZ & IT设备 & 5 & 主板 & 中组（池内）\\
+002049.SZ & 半导体 & 7 & 主板 & 中组（池内）\\
+002050.SZ & 家用电器 & 2 & 主板 & 低组（池内）\\
+002129.SZ & 电气设备 & 6 & 主板 & 中组（池内）\\
+002156.SZ & 半导体 & 7 & 主板 & 低组（池内）\\
+002185.SZ & 半导体 & 7 & 主板 & 中组（池内）\\
+002230.SZ & 软件服务 & 5 & 主板 & 中组（池内）\\
+002241.SZ & 元器件 & 11 & 主板 & 高组（池内）\\
+002261.SZ & 软件服务 & 5 & 主板 & 低组（池内）\\
+002281.SZ & 通信设备 & 6 & 主板 & 低组（池内）\\
+002371.SZ & 半导体 & 7 & 主板 & 中组（池内）\\
+002407.SZ & 化工原料 & 2 & 主板 & 低组（池内）\\
+002415.SZ & IT设备 & 5 & 主板 & 高组（池内）\\
+002456.SZ & 元器件 & 11 & 主板 & 中组（池内）\\
+002460.SZ & 小金属 & 5 & 主板 & 高组（池内）\\
+002463.SZ & 元器件 & 11 & 主板 & 低组（池内）\\
+002466.SZ & 小金属 & 5 & 主板 & 高组（池内）\\
+002475.SZ & 元器件 & 11 & 主板 & 高组（池内）\\
+002594.SZ & 汽车整车 & 4 & 主板 & 高组（池内）\\
+002600.SZ & 元器件 & 11 & 主板 & 低组（池内）\\
+002709.SZ & 化工原料 & 2 & 主板 & 低组（池内）\\
+300014.SZ & 电气设备 & 6 & 创业板 & 中组（池内）\\
+300033.SZ & 软件服务 & 5 & 创业板 & 低组（池内）\\
+300059.SZ & 证券 & 3 & 创业板 & 高组（池内）\\
+300136.SZ & 元器件 & 11 & 创业板 & 中组（池内）\\
+300274.SZ & 电气设备 & 6 & 创业板 & 中组（池内）\\
+300308.SZ & 通信设备 & 6 & 创业板 & 低组（池内）\\
+300394.SZ & 通信设备 & 6 & 创业板 & 低组（池内）\\
+300433.SZ & 元器件 & 11 & 创业板 & 低组（池内）\\
+300476.SZ & 元器件 & 11 & 创业板 & 低组（池内）\\
+300502.SZ & 通信设备 & 6 & 创业板 & 低组（池内）\\
+600030.SH & 证券 & 3 & 主板 & 高组（池内）\\
+600036.SH & 银行 & 5 & 主板 & 高组（池内）\\
+600048.SH & 全国地产 & 2 & 主板 & 中组（池内）\\
+600089.SH & 电气设备 & 6 & 主板 & 低组（池内）\\
+600111.SH & 小金属 & 5 & 主板 & 高组（池内）\\
+600183.SH & 元器件 & 11 & 主板 & 低组（池内）\\
+600196.SH & 化学制药 & 2 & 主板 & 中组（池内）\\
+600276.SH & 化学制药 & 2 & 主板 & 高组（池内）\\
+600418.SH & 汽车整车 & 4 & 主板 & 低组（池内）\\
+600438.SH & 电气设备 & 6 & 主板 & 高组（池内）\\
+600460.SH & 半导体 & 7 & 主板 & 中组（池内）\\
+600487.SH & 通信设备 & 6 & 主板 & 低组（池内）\\
+600519.SH & 白酒 & 4 & 主板 & 高组（池内）\\
+600522.SH & 通信设备 & 6 & 主板 & 低组（池内）\\
+600536.SH & 软件服务 & 5 & 主板 & 中组（池内）\\
+600570.SH & 软件服务 & 5 & 主板 & 中组（池内）\\
+600584.SH & 半导体 & 7 & 主板 & 中组（池内）\\
+600703.SH & 半导体 & 7 & 主板 & 高组（池内）\\
+600809.SH & 白酒 & 4 & 主板 & 中组（池内）\\
+601012.SH & 电气设备 & 6 & 主板 & 高组（池内）\\
+601127.SH & 汽车整车 & 4 & 主板 & 低组（池内）\\
+601166.SH & 银行 & 5 & 主板 & 高组（池内）\\
+601288.SH & 银行 & 5 & 主板 & 低组（池内）\\
+601398.SH & 银行 & 5 & 主板 & 中组（池内）\\
+601688.SH & 证券 & 3 & 主板 & 中组（池内）\\
+603019.SH & IT设备 & 5 & 主板 & 中组（池内）\\
+603799.SH & 小金属 & 5 & 主板 & 高组（池内）\\
+603993.SH & 小金属 & 5 & 主板 & 中组（池内）\\
+\end{longtable}\endgroup
+%</AUTO:members>
+
+\section{逐窗最佳轮次与执行记录}
+下表列示核心B/D模型的实际最佳epoch和耗时。epoch从0计数；验证损失基于标准化log目标，不能与主表QLIKE直接比较。OLS不选择epoch。耗时和峰值内存来自本机历史运行记录，只用于复现资源说明，不作为算法复杂度的严格横向比较。
+%<AUTO:run_details>
+\begingroup\footnotesize
+\begin{longtable}{lllrrrr}
+\caption{核心B/D的40项窗口执行记录}\\
+\toprule
+任务 & 模型 & 方案 & 窗 & 最佳epoch & 秒 & 峰值GiB\\\midrule\endfirsthead
+\multicolumn{7}{c}{核心B/D的40项窗口执行记录（续）}\\\toprule
+任务 & 模型 & 方案 & 窗 & 最佳epoch & 秒 & 峰值GiB\\\midrule\endhead
+\bottomrule\endfoot
+下一30分钟 & OLS & B & 1 & -- & 7.6 & 0.51\\
+下一30分钟 & OLS & B & 2 & -- & 8.1 & 0.54\\
+下一30分钟 & OLS & B & 3 & -- & 8.2 & 0.72\\
+下一30分钟 & OLS & B & 4 & -- & 8.8 & 0.74\\
+下一30分钟 & OLS & B & 5 & -- & 9.2 & 0.77\\
+下一30分钟 & OLS & D & 1 & -- & 12.6 & 0.64\\
+下一30分钟 & OLS & D & 2 & -- & 11.7 & 0.83\\
+下一30分钟 & OLS & D & 3 & -- & 12.4 & 0.90\\
+下一30分钟 & OLS & D & 4 & -- & 13.3 & 0.93\\
+下一30分钟 & OLS & D & 5 & -- & 13.4 & 0.93\\
+下一30分钟 & LSTM & B & 1 & 3 & 65.4 & 2.57\\
+下一30分钟 & LSTM & B & 2 & 5 & 80.3 & 3.09\\
+下一30分钟 & LSTM & B & 3 & 5 & 100.4 & 3.51\\
+下一30分钟 & LSTM & B & 4 & 5 & 121.3 & 3.89\\
+下一30分钟 & LSTM & B & 5 & 2 & 110.3 & 4.38\\
+下一30分钟 & LSTM & D & 1 & 5 & 78.2 & 3.55\\
+下一30分钟 & LSTM & D & 2 & 6 & 90.8 & 4.13\\
+下一30分钟 & LSTM & D & 3 & 4 & 98.2 & 4.74\\
+下一30分钟 & LSTM & D & 4 & 1 & 95.9 & 5.10\\
+下一30分钟 & LSTM & D & 5 & 3 & 123.8 & 5.57\\
+日频至次日 & LSTM & B & 1 & 25 & 16.9 & 0.50\\
+日频至次日 & LSTM & B & 2 & 2 & 8.4 & 0.56\\
+日频至次日 & LSTM & B & 3 & 5 & 11.8 & 0.57\\
+日频至次日 & LSTM & B & 4 & 13 & 19.7 & 0.58\\
+日频至次日 & LSTM & B & 5 & 4 & 14.6 & 0.59\\
+日频至次日 & LSTM & D & 1 & 20 & 14.3 & 0.58\\
+日频至次日 & LSTM & D & 2 & 14 & 14.6 & 0.59\\
+日频至次日 & LSTM & D & 3 & 3 & 10.5 & 0.61\\
+日频至次日 & LSTM & D & 4 & 14 & 20.6 & 0.62\\
+日频至次日 & LSTM & D & 5 & 5 & 15.6 & 0.65\\
+60分至次日 & LSTM & B & 1 & 16 & 16.3 & 0.56\\
+60分至次日 & LSTM & B & 2 & 36 & 36.2 & 0.57\\
+60分至次日 & LSTM & B & 3 & 22 & 29.9 & 0.58\\
+60分至次日 & LSTM & B & 4 & 12 & 23.5 & 0.58\\
+60分至次日 & LSTM & B & 5 & 3 & 16.2 & 0.60\\
+60分至次日 & LSTM & D & 1 & 21 & 17.2 & 0.59\\
+60分至次日 & LSTM & D & 2 & 34 & 29.5 & 0.61\\
+60分至次日 & LSTM & D & 3 & 20 & 24.5 & 0.63\\
+60分至次日 & LSTM & D & 4 & 11 & 20.8 & 0.64\\
+60分至次日 & LSTM & D & 5 & 5 & 17.6 & 0.67\\
+\end{longtable}\endgroup
+%</AUTO:run_details>
+
+\section{关键实现约定}
+特征层由Rust生成规范交易网格与完整历史向量，Python负责训练、评价和报告。传统模型通过NumPy、scikit-learn或statsmodels估计，树模型使用XGBoost，神经网络使用PyTorch及MPS。代码语言的选择不改变信息时点或统计目标，跨实现测试用于发现列顺序、时间边界和数值处理的不一致。
+
+行业LOO测试独立验证排除自身、两股行业等于唯一同行以及单例报错；预测验收要求不同方案完整键和标签一致；神经模型保存权重与训练归一化参数，历史重载后预测可复现。当前稳健性复核验证这些历史验收及文件哈希，并独立重算损失，没有在本轮重新加载所有网络执行新预测。
+
+OLS奇异设计不自动变更模型。非有限预测不通过过滤记录处理。已有训练任务的实际配置、软件版本、代码身份、输入文件哈希、时间分段和样本审计写入各任务记录。报告生成后再记录来源指纹，保证正文数值有可定位的证据。
+
+\chapter{复现入口、实验卡片与交稿核对}
+\section{论文与证据的对应关系}
+本稿为可独立编译的单文件LaTeX源，表格和图形数据内嵌，不依赖外部图片或额外章节文件。配套构建脚本只更新标记的数据区域，正文可直接编辑。学术图形由标准绘图工具输出，相关数据同时保存为CSV；这些派生产物保留在本地并纳入Git忽略规则。
+
+%<AUTO:evidence_index>
+\begin{longtable}{p{3.0cm}p{10.5cm}}\caption{论文主要证据入口}\\\toprule 内容&项目内路径\\\midrule\endfirsthead\toprule 内容&项目内路径\\\midrule\endhead
+81股基线&\path{artifacts/research_v3_author/reports_current/horizon=30/summary.json}\\
+次日非线性&\path{artifacts/research_v3_author/reports_current/nextday_nonlinear/summary.csv}\\
+共同性&\path{artifacts/research_v3_author/reports_current/commonality_daily_intraday/comparison_summary.csv}\\
+行业原始实验&\path{artifacts/research_v3_author/industry_core_frozen_v1/runs/}\\
+本轮稳健性&\path{output/}行业核心实验/现有预测稳健性复核/\path{REPORT.md}\\
+机器可读主结论&\path{output/}行业核心实验/现有预测稳健性复核/\path{thesis_evidence.csv}\\
+来源及复算验收&\path{output/}行业核心实验/现有预测稳健性复核/\path{validation.json}\\
+模型详细审计&\path{docs/thesis/}模型训练参数来源与稳健性设计\path{_2026-10-04.md}\\
+表图构建&\path{scripts/build_thesis_empirical_assets.py}\\
+稳健性复算&\path{scripts/report_industry_existing_robustness.py}\\\bottomrule\end{longtable}
+%</AUTO:evidence_index>
+
+\section{实验卡片}
+为使每项核心对照可审阅，以下逐项记录研究问题、输入、处理、模型、输出、结论和限制。完整75项窗口明细与逐键预测保存在实验目录；此处以科学比较为单位列出卡片。
+%<AUTO:experiment_cards>
+\subsection{30分OLS B$\to$D}
+研究问题为控制市场后的LOO行业预测增量。输入为个股、固定81股市场及LOO同行历史；训练成员固定69股，行业标签为静态15类。处理沿用前向填充、全样本0.1\%/99.9\%截尾、对数目标及原点和目标非零资格。模型为OLS完整拟合段估计。
+
+输出为五窗共同预测与逐键损失，股票等权QLIKE改善0.004122，95\%区间[0.002054, 0.006740]，改善股票49/69，正向窗口5/5。结论需结合主文主比较族校正、辅助指标及压力测试；当前证据是给定协议和模型规格下的预测差异。限制包括静态标签、固定池与全样本处理、未来零资格、单次初始化以及已查看的历史测试。该卡片不把分类差异或模型响应解释为经济机制的因果效应。
+
+\subsection{30分LSTM B$\to$D}
+研究问题为控制市场后的LOO行业预测增量。输入为个股、固定81股市场及LOO同行历史；训练成员固定69股，行业标签为静态15类。处理沿用前向填充、全样本0.1\%/99.9\%截尾、对数目标及原点和目标非零资格。模型为两层128/64 LSTM，训练归一化、验证早停、batch1,024、种子42。
+
+输出为五窗共同预测与逐键损失，股票等权QLIKE改善-0.000753，95\%区间[-0.001734, 0.000178]，改善股票26/69，正向窗口2/5。结论需结合主文主比较族校正、辅助指标及压力测试；当前证据是给定协议和模型规格下的预测差异。限制包括静态标签、固定池与全样本处理、未来零资格、单次初始化以及已查看的历史测试。该卡片不把分类差异或模型响应解释为经济机制的因果效应。
+
+\subsection{日频 B$\to$D}
+研究问题为控制市场后的LOO行业预测增量。输入为个股、固定81股市场及LOO同行历史；训练成员固定69股，行业标签为静态15类。处理沿用前向填充、全样本0.1\%/99.9\%截尾、对数目标及原点和目标非零资格。模型为两层128/64 LSTM，训练归一化、验证早停、batch1,024、种子42。
+
+输出为五窗共同预测与逐键损失，股票等权QLIKE改善-0.000200，95\%区间[-0.000806, 0.000370]，改善股票31/69，正向窗口3/5。结论需结合主文主比较族校正、辅助指标及压力测试；当前证据是给定协议和模型规格下的预测差异。限制包括静态标签、固定池与全样本处理、未来零资格、单次初始化以及已查看的历史测试。该卡片不把分类差异或模型响应解释为经济机制的因果效应。
+
+\subsection{日内60分 B$\to$D}
+研究问题为控制市场后的LOO行业预测增量。输入为个股、固定81股市场及LOO同行历史；训练成员固定69股，行业标签为静态15类。处理沿用前向填充、全样本0.1\%/99.9\%截尾、对数目标及原点和目标非零资格。模型为两层128/64 LSTM，训练归一化、验证早停、batch1,024、种子42。
+
+输出为五窗共同预测与逐键损失，股票等权QLIKE改善-0.000013，95\%区间[-0.000726, 0.000780]，改善股票34/69，正向窗口2/5。结论需结合主文主比较族校正、辅助指标及压力测试；当前证据是给定协议和模型规格下的预测差异。限制包括静态标签、固定池与全样本处理、未来零资格、单次初始化以及已查看的历史测试。该卡片不把分类差异或模型响应解释为经济机制的因果效应。
+
+\subsection{日频$\to$日内：B}
+研究问题为同次日目标下的日内输入分辨率价值。输入为20个日频位置与19日加4个日内位置；训练成员固定69股，行业标签为静态15类。处理沿用前向填充、全样本0.1\%/99.9\%截尾、对数目标及原点和目标非零资格。模型为两层128/64 LSTM，训练归一化、验证早停、batch1,024、种子42。
+
+输出为五窗共同预测与逐键损失，股票等权QLIKE改善0.002570，95\%区间[0.000947, 0.004540]，改善股票48/69，正向窗口4/5。结论需结合主文主比较族校正、辅助指标及压力测试；当前证据是给定协议和模型规格下的预测差异。限制包括静态标签、固定池与全样本处理、未来零资格、单次初始化以及已查看的历史测试。该卡片不把分类差异或模型响应解释为经济机制的因果效应。
+
+\subsection{日频$\to$日内：D}
+研究问题为同次日目标下的日内输入分辨率价值。输入为20个日频位置与19日加4个日内位置；训练成员固定69股，行业标签为静态15类。处理沿用前向填充、全样本0.1\%/99.9\%截尾、对数目标及原点和目标非零资格。模型为两层128/64 LSTM，训练归一化、验证早停、batch1,024、种子42。
+
+输出为五窗共同预测与逐键损失，股票等权QLIKE改善0.002757，95\%区间[0.000916, 0.005197]，改善股票50/69，正向窗口3/5。结论需结合主文主比较族校正、辅助指标及压力测试；当前证据是给定协议和模型规格下的预测差异。限制包括静态标签、固定池与全样本处理、未来零资格、单次初始化以及已查看的历史测试。该卡片不把分类差异或模型响应解释为经济机制的因果效应。
+
+%</AUTO:experiment_cards>
+
+\section{正式提交前需补齐的事实性信息}
+本稿已经给出完整的研究结构、方法、模型、结果、稳健性及结论。正式提交前仍需由数据所有者和作者核对以下元信息：外部行情来源与授权说明、价格是否及如何复权、静态行业分类标准与历史标签可得性、作者与导师身份、学院格式规范。若无法取得历史分类，保留本稿回顾性静态分类表述即可，不能以未证实信息替代。
+
+参考文献中的Ouyang等为直接近邻工作论文，本稿仅依据已有公开摘要说明问题重合，未评价其未核全文的方法优劣。当前正文没有使用“首次填补A股空白”的表述。对全部数值、训练规则与研究状态的审阅，应优先检查正文表格对应的机器可读证据，而不是沿用旧开题材料中的计划时态。
+
+\begin{thebibliography}{99}
+\addcontentsline{toc}{chapter}{参考文献}
+\bibitem{andersen2001} ANDERSEN T G, BOLLERSLEV T, DIEBOLD F X, et al. The distribution of realized stock return volatility[J]. Journal of Financial Economics, 2001, 61(1):43--76. DOI:10.1016/S0304-405X(01)00055-1.
+\bibitem{corsi2009} CORSI F. A simple approximate long-memory model of realized volatility[J]. Journal of Financial Econometrics, 2009, 7(2):174--196. DOI:10.1093/jjfinec/nbp001.
+\bibitem{engle2012} ENGLE R F, SOKALSKA M E. Forecasting intraday volatility in the US equity market: Multiplicative component GARCH[J]. Journal of Financial Econometrics, 2012, 10(1):54--83. DOI:10.1093/jjfinec/nbr005.
+\bibitem{zhang2024} ZHANG C, ZHANG Y, CUCURINGU M, et al. Volatility forecasting with machine learning and intraday commonality[J]. Journal of Financial Econometrics, 2024, 22(2):492--530. DOI:10.1093/jjfinec/nbad005.
+\bibitem{bucci2020} BUCCI A. Realized volatility forecasting with neural networks[J]. Journal of Financial Econometrics, 2020, 18(3):502--531. DOI:10.1093/jjfinec/nbaa008.
+\bibitem{patton2011} PATTON A J. Volatility forecast comparison using imperfect volatility proxies[J]. Journal of Econometrics, 2011, 160(1):246--256. DOI:10.1016/j.jeconom.2010.03.034.
+\bibitem{bollerslev2016} BOLLERSLEV T, PATTON A J, QUAEDVLIEG R. Exploiting the errors: A simple approach for improved volatility forecasting[J]. Journal of Econometrics, 2016, 192(1):1--18. DOI:10.1016/j.jeconom.2015.10.007.
+\bibitem{patton2015} PATTON A J, SHEPPARD K. Good volatility, bad volatility: Signed jumps and the persistence of volatility[J]. Review of Economics and Statistics, 2015, 97(3):683--697.
+\bibitem{chordia2000} CHORDIA T, ROLL R, SUBRAHMANYAM A. Commonality in liquidity[J]. Journal of Financial Economics, 2000, 56(1):3--28.
+\bibitem{hochreiter1997} HOCHREITER S, SCHMIDHUBER J. Long short-term memory[J]. Neural Computation, 1997, 9(8):1735--1780.
+\bibitem{chen2016} CHEN T, GUESTRIN C. XGBoost: A scalable tree boosting system[C]//Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining. 2016:785--794.
+\bibitem{dm1995} DIEBOLD F X, MARIANO R S. Comparing predictive accuracy[J]. Journal of Business \& Economic Statistics, 1995, 13(3):253--263. DOI:10.1080/07350015.1995.10524599.
+\bibitem{hansen2011} HANSEN P R, LUNDE A, NASON J M. The model confidence set[J]. Econometrica, 2011, 79(2):453--497. DOI:10.3982/ECTA5771.
+\bibitem{holm1979} HOLM S. A simple sequentially rejective multiple test procedure[J]. Scandinavian Journal of Statistics, 1979, 6(2):65--70.
+\bibitem{kunsch1989} KÜNSCH H R. The jackknife and the bootstrap for general stationary observations[J]. The Annals of Statistics, 1989, 17(3):1217--1241. DOI:10.1214/aos/1176347265.
+\bibitem{hecq2012} HECQ A, LAURENT S, PALM F C. Common intraday periodicity[J]. Journal of Financial Econometrics, 2012, 10(2):325--353. DOI:10.1093/jjfinec/nbr012.
+\bibitem{ghysels2006} GHYSELS E, SANTA-CLARA P, VALKANOV R. Predicting volatility: Getting the most out of return data sampled at different frequencies[J]. Journal of Econometrics, 2006, 131(1--2):59--95.
+\bibitem{sirignano2019} SIRIGNANO J, CONT R. Universal features of price formation in financial markets: Perspectives from deep learning[J]. Quantitative Finance, 2019, 19(9):1449--1459. DOI:10.1080/14697688.2019.1622295.
+\bibitem{tan2024} TAN Y, TAN Z, TANG Y, et al. Functional volatility forecasting[J]. Journal of Forecasting, 2024, 43(8):3009--3034. DOI:10.1002/for.3170.
+\bibitem{ouyang2026} OUYANG R, YANG J, ZOU Y, et al. Multi-scale and path signature-informed deep learning for intraday volatility forecasting[R/OL]. SSRN working paper, 2026. \url{https://papers.ssrn.com/sol3/papers.cfm?abstract_id=6287198}. 本研究仅核对公开摘要层面的相邻问题。
+\end{thebibliography}
+\end{document}
