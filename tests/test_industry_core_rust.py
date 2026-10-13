@@ -7,16 +7,17 @@ import polars as pl
 import pytest
 
 
-def test_rust_independent_industry_channels_and_future_mutation(tmp_path):
-    n=200;index=np.arange(n);days=[date(2024,1,1)+timedelta(days=int(i//8)) for i in index]
-    stock=pl.DataFrame({'trade_date':days,'slot':index%8,'ts_code':['a']*n,'session':np.where(index%8<4,'AM','PM'),'time_block':(index%8%4).astype(np.int16),'is_member':[True]*n,'is_observed':[True]*n,'log_rv':index*.01,'return':index*.001,'rv_zero_before_clip':[False]*n})
+@pytest.mark.parametrize("horizon,bins", [(30,8),(60,4)])
+def test_rust_independent_industry_channels_and_future_mutation(tmp_path,horizon,bins):
+    n=200;index=np.arange(n);days=[date(2024,1,1)+timedelta(days=int(i//bins)) for i in index]
+    stock=pl.DataFrame({'trade_date':days,'slot':index%bins,'ts_code':['a']*n,'session':np.where(index%bins<bins//2,'AM','PM'),'time_block':(index%bins%(bins//2)).astype(np.int16),'is_member':[True]*n,'is_observed':[True]*n,'log_rv':index*.01,'return':index*.001,'rv_zero_before_clip':[False]*n})
     market=stock.select('trade_date','slot',(pl.col('log_rv')+2).alias('market_log_rv'))
     peer=market.with_columns(pl.col('market_log_rv')+3)
     for name,f in [('stock',stock),('market',market),('peer',peer)]:f.write_parquet(tmp_path/f'{name}.parquet')
     binary=Path('rust/target/release/intraday-vol-features-v3-rust').resolve()
     def run(channels,name,scheme='universal'):
         output=tmp_path/f'{name}.parquet'
-        cmd=[str(binary),'--input',str(tmp_path/'stock.parquet'),'--market-input',str(tmp_path/'market.parquet'),'--industry-input',str(tmp_path/'peer.parquet'),'--output',str(output),'--horizon','30','--model','ols','--scheme',scheme,'--zero-policy','origin-and-target']
+        cmd=[str(binary),'--input',str(tmp_path/'stock.parquet'),'--market-input',str(tmp_path/'market.parquet'),'--industry-input',str(tmp_path/'peer.parquet'),'--output',str(output),'--horizon',str(horizon),'--model','ols','--scheme',scheme,'--zero-policy','origin-and-target']
         if channels:cmd+=['--channels',channels]
         subprocess.run(cmd,check=True,capture_output=True)
         return pl.read_parquet(output)

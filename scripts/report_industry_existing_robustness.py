@@ -95,13 +95,15 @@ def holm_adjust(rows: list[dict]) -> None:
         row["p_holm"] = previous
 
 
-def comparison_specs():
+def comparison_specs(task="30m", include_nextday=True):
     result = []
     for model in ["ols", "lstm"]:
         for b, d in [("B", "D"), ("A", "B"), ("A", "C"), ("A", "D")] + (
                 [("B", "E"), ("E", "D")] if model == "lstm" else []):
-            result.append((f"30m_{model}_{b}_{d}_s42", ("30m", model, b),
-                           ("30m", model, d), "30m_primary" if (b, d) == ("B", "D") else "exploratory"))
+            result.append((f"{task}_{model}_{b}_{d}_s42", (task, model, b),
+                           (task, model, d), f"{task}_primary" if (b, d) == ("B", "D") else "exploratory"))
+    if not include_nextday:
+        return result
     for task in ["daily2daily", "intraday60m2daily"]:
         for b, d in [("B", "D"), ("B", "E"), ("E", "D")]:
             result.append((f"{task}_{b}_{d}", (task, "lstm", b), (task, "lstm", d),
@@ -115,14 +117,16 @@ def comparison_specs():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-root", type=Path)
+    parser.add_argument("--task", choices=["30m", "60m"], default="30m")
     args = parser.parse_args()
     project = Path(__file__).resolve().parent.parent
-    root = project / "artifacts/research_v3_author" / VERSION
+    new60 = args.task == "60m"
+    root = project / "artifacts/research_v3_author" / ("industry_core_60m_frozen_v1" if new60 else VERSION)
     original = project / "output/行业核心实验/全量结果"
-    out = args.output_root or project / "output/行业核心实验/现有预测稳健性复核"
+    out = args.output_root or project / ("output/60分钟行业扩展/全量结果" if new60 else "output/行业核心实验/现有预测稳健性复核")
     out.mkdir(parents=True, exist_ok=True)
     freeze = json.loads((root / "freeze.json").read_text())
-    old_validation = json.loads((original / "validation.json").read_text())
+    old_validation = {} if new60 else json.loads((original / "validation.json").read_text())
     hashes = {}
     verified = set()
     hash_rows = []
@@ -143,7 +147,11 @@ def main():
         return actual
 
     check(root / "freeze.json", kind="freeze")
-    check(original / "validation.json", kind="previous_validation")
+    if not new60:
+        check(original / "validation.json", kind="previous_validation")
+    else:
+        for path, value in freeze["hashes"].items():
+            check(path, value, "frozen_source")
     classification_path = root / "classification.csv"
     check(classification_path, freeze["output_hashes"][str(classification_path)], "classification")
     profile = pl.read_csv(classification_path).filter("industry_core_member").sort("ts_code")
@@ -155,7 +163,7 @@ def main():
     calendar = pl.read_parquet(calendar_path).filter("is_observed_market_day")["trade_date"].to_list()
     expected_by_task, coverage_rows, source_rows = {}, [], []
     frames, model_rows, window_audits = {}, [], []
-    specs = comparison_specs()
+    specs = comparison_specs(args.task, not new60)
     for task, model, scheme in sorted({r for spec in specs for r in spec[1:3]}):
         job = root / f"runs/task={task}/model={model}/scheme={scheme}/seed=42"
         run_path, pred_path = job / "run.json", job / "predictions.parquet"
@@ -166,10 +174,10 @@ def main():
             raise ValueError(f"incomplete five-window run {job}")
         if identity["seed"] != 42 or sorted(identity["training_members"]) != members:
             raise ValueError("seed or training members changed")
-        check(pred_path, old_validation["input_hashes"][str(pred_path)], "aggregate_prediction")
+        check(pred_path, None if new60 else old_validation["input_hashes"][str(pred_path)], "aggregate_prediction")
         for path, previous_hash in identity["hashes"].items():
             is_source = Path(path).suffix in [".py", ".yaml", ".rs"]
-            actual = check(path, None if is_source else previous_hash, "training_identity")
+            actual = check(path, None if is_source and not new60 else previous_hash, "training_identity")
             source_rows.append({"task": task, "model": model, "scheme": scheme, "path": path,
                                 "recorded_sha256": previous_hash, "current_sha256": actual,
                                 "source_changed_since_training": actual != previous_hash})
@@ -178,15 +186,15 @@ def main():
             raise ValueError("prediction membership changed")
         if task not in expected_by_task:
             expected, covered = [], []
-            reference_scheme = "A" if task == "30m" else "B"
-            keys = KEYS + (["session", "time_block"] if task == "30m" else [])
+            reference_scheme = "A" if task in ["30m", "60m"] else "B"
+            keys = KEYS + (["session", "time_block"] if task in ["30m", "60m"] else [])
             cols = [c for c in keys if c != "window"] + ["target_log_rv", "sample_eligible"]
             for code in members:
                 feature_path = root / f"features/task={task}/scheme={reference_scheme}/stock={code}/rows.parquet"
                 check(feature_path, freeze["output_hashes"][str(feature_path)], "frozen_expected_keys")
                 source = pl.read_parquet(feature_path, columns=cols)
                 for wi, window in enumerate(identity["windows"]):
-                    left, right = (window[1], window[2]) if task == "30m" else (window["test_start"], window["test_end"])
+                    left, right = (window[1], window[2]) if task in ["30m", "60m"] else (window["test_start"], window["test_end"])
                     grid = source.filter(pl.col("trade_date") >= calendar[left])
                     if right < len(calendar):
                         grid = grid.filter(pl.col("trade_date") < calendar[right])
@@ -203,7 +211,7 @@ def main():
         for wi in range(5):
             wd = job / f"window={wi}"
             complete_path = wd / "complete.json"
-            check(complete_path, old_validation["input_hashes"][str(complete_path)], "window_completion")
+            check(complete_path, None if new60 else old_validation["input_hashes"][str(complete_path)], "window_completion")
             complete = json.loads(complete_path.read_text())
             if not complete["checkpoint_reload_passed"]:
                 raise ValueError("historical checkpoint reload failed")
@@ -326,31 +334,32 @@ def main():
                                 "excluded_dates": ";".join(str(d) for d in excluded)})
         print(f"recomputed {name}", flush=True)
     # QLIKE is the registered primary metric; log-MSE inference is exploratory.
-    for family in ["30m_primary", "nextday_primary"]:
+    for family in ["30m_primary", "60m_primary", "nextday_primary"]:
         holm_adjust([r for r in comparison_rows if r["family"] == family and r["metric"] == "qlike" and r["block_days"] == 5])
 
     model_table = pl.DataFrame(model_rows)
     comparisons = pl.DataFrame(comparison_rows, infer_schema_length=None)
     checks = []
-    old_model_path = original / "model_summary.csv"
-    old_comparison_path = original / "paired_comparisons.csv"
-    for p in [old_model_path, old_comparison_path]:
-        check(p, old_validation["output_hashes"][str(p)], "previous_report")
-    old_models = pl.read_csv(old_model_path)
-    for row in old_models.iter_rows(named=True):
-        new = model_table.filter(pl.col("experiment") == row["experiment"]).row(0, named=True)
-        for metric in METRICS:
-            error = abs(new[metric] - row[metric])
-            if error > 1e-12:
-                raise ValueError("independent model loss differs from frozen report")
-            checks.append({"kind": "model", "name": row["experiment"], "field": metric, "abs_error": error})
-    for row in pl.read_csv(old_comparison_path).iter_rows(named=True):
-        new = comparisons.filter((pl.col("comparison") == row["comparison"]) & (pl.col("block_days") == row["block_days"]) & (pl.col("metric") == "qlike")).row(0, named=True)
-        for field in ["improvement", "ci_low", "ci_high", "p_raw"] + (["p_holm"] if row["p_holm"] is not None else []):
-            error = abs(new[field] - row[field])
-            if error > 1e-12:
-                raise ValueError(f"independent paired result differs: {row['comparison']} {field}: {error}")
-            checks.append({"kind": "comparison", "name": row["comparison"], "field": field, "abs_error": error})
+    if not new60:
+        old_model_path = original / "model_summary.csv"
+        old_comparison_path = original / "paired_comparisons.csv"
+        for p in [old_model_path, old_comparison_path]:
+            check(p, old_validation["output_hashes"][str(p)], "previous_report")
+        old_models = pl.read_csv(old_model_path)
+        for row in old_models.iter_rows(named=True):
+            new = model_table.filter(pl.col("experiment") == row["experiment"]).row(0, named=True)
+            for metric in METRICS:
+                error = abs(new[metric] - row[metric])
+                if error > 1e-12:
+                    raise ValueError("independent model loss differs from frozen report")
+                checks.append({"kind": "model", "name": row["experiment"], "field": metric, "abs_error": error})
+        for row in pl.read_csv(old_comparison_path).iter_rows(named=True):
+            new = comparisons.filter((pl.col("comparison") == row["comparison"]) & (pl.col("block_days") == row["block_days"]) & (pl.col("metric") == "qlike")).row(0, named=True)
+            for field in ["improvement", "ci_low", "ci_high", "p_raw"] + (["p_holm"] if row["p_holm"] is not None else []):
+                error = abs(new[field] - row[field])
+                if error > 1e-12:
+                    raise ValueError(f"independent paired result differs: {row['comparison']} {field}: {error}")
+                checks.append({"kind": "comparison", "name": row["comparison"], "field": field, "abs_error": error})
     tables = {"model_summary": model_rows, "paired_comparisons": comparison_rows,
               "stock_improvements": stock_rows, "group_effects": group_rows,
               "group_contrasts": contrast_rows, "window_consistency": window_rows,
@@ -360,7 +369,8 @@ def main():
               "window_artifact_audit": window_audits, "source_identity_audit": source_rows,
               "independent_replication_checks": checks, "input_hashes": hash_rows}
     for name, rows in tables.items():
-        pl.DataFrame(rows, infer_schema_length=None).write_csv(out / f"{name}.csv")
+        if rows:
+            pl.DataFrame(rows, infer_schema_length=None).write_csv(out / f"{name}.csv")
     summary = []
     for result in comparison_rows:
         if result["metric"] != "qlike" or result["block_days"] != 5:
@@ -384,20 +394,23 @@ def main():
         row["tail_dates_removed"] = stress["dates_removed"]
         summary.append(row)
     (out / "thesis_evidence.json").write_text(json.dumps({"status": "passed", "seed": 42,
-        "retrained_models": 0, "models": 15, "window_fits": 75,
+        "retrained_models": 0, "models": len(frames), "window_fits": len(window_audits),
         "protocol": "unchanged frozen preprocessing; previously observed exploratory test sets",
-        "inference": "stock equal, 5000 synchronized circular date blocks; separate Holm families 2 and 4",
+        "inference": "stock equal, 5000 synchronized circular date blocks; 60m Holm family of 2" if new60 else "stock equal, 5000 synchronized circular date blocks; separate Holm families 2 and 4",
         "comparisons": summary}, ensure_ascii=False, indent=2))
     pl.DataFrame(summary, infer_schema_length=None).write_csv(out / "thesis_evidence.csv")
-    write_report(out, summary, comparison_rows, model_rows, checks, coverage_rows, source_rows)
-    make_figure(out, summary, comparison_rows)
+    if new60:
+        write_60m_report(out, summary, comparison_rows, model_rows)
+    else:
+        write_report(out, summary, comparison_rows, model_rows, checks, coverage_rows, source_rows)
+        make_figure(out, summary, comparison_rows)
     check(Path(__file__).resolve(), kind="report_code")
     helper = project / "scripts/report_fixed81_sample_heterogeneity.py"
     check(helper, kind="bootstrap_helper")
-    validation = {"status": "passed", "date": "2026-10-04", "retrained_models": 0,
-                  "prediction_schemes": 15, "completed_window_artifacts": 75,
+    validation = {"status": "passed", "date": "2026-10-05" if new60 else "2026-10-04", "retrained_models": 0,
+                  "prediction_schemes": len(frames), "completed_window_artifacts": len(window_audits),
                   "comparisons": len(specs), "independent_numeric_checks": len(checks),
-                  "max_replication_abs_error": max(r["abs_error"] for r in checks),
+                  "max_replication_abs_error": max((r["abs_error"] for r in checks), default=0.),
                   "git_head": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=project, text=True).strip(),
                   "input_hashes": hashes, "output_hashes": {str(p): digest(p) for p in out.iterdir() if p.is_file() and p.name != "validation.json"},
                   "limitations": ["Existing forecasts only; no fresh checkpoint inference was performed.",
@@ -408,6 +421,30 @@ def main():
     (out / "validation.json").write_text(json.dumps(validation, ensure_ascii=False, indent=2))
     print(json.dumps({"status": "passed", "root": str(out), "numeric_checks": len(checks),
                       "max_error": validation["max_replication_abs_error"]}, ensure_ascii=False), flush=True)
+
+
+def write_60m_report(out, summary, comparisons, models):
+    lines=["# 下一60分钟行业实验：全量结果", "", "固定69股、15个静态行业；市场仍固定81股。OLS A/B/C/D及LSTM A/B/C/D/E共45项五窗口拟合，种子42。20日历史，LSTM沿用原60分钟80步block布局。统计表保留所有合格预测；历史测试仍为探索性。", "", "## 模型三线表数据", "", "|模型|输入|QLIKE|log-MSE|共同键|", "|---|---|---:|---:|---:|"]
+    for r in models:
+        lines.append(f"|{r['model']}|{r['scheme']}|{r['qlike']:.9f}|{r['log_mse']:.9f}|{r['rows']}|")
+    lines += ["", "## 信息改善与覆盖", "", "|比较|QLIKE改善|95%区间|Holm p（仅主族）|股票|行业|窗口|", "|---|---:|---|---:|---:|---:|---:|"]
+    for r in summary:
+        p=f"{r['p_holm']:.4f}" if r.get('p_holm') is not None else "探索性"
+        lines.append(f"|{r['comparison']}|{r['improvement']:.9f}|[{r['ci_low']:.9f}, {r['ci_high']:.9f}]|{p}|{r['stocks_improved']}/69|{r['positive_industries']}/15|{r['positive_windows']}/5|")
+    lines += ["", "## 模型和指标边界", "", "OLS/LSTM B→D为预定两项QLIKE比较族，主5日块5000次并作Holm；1/10日块、log-MSE、分组、容量与尾部见CSV。收益为基准减扩展，正值更好。股票先各自按合格记录平均，再跨股票等权。区间不要求显著改善。保留静态标签、原冻结选池/截尾和原点/目标零资格。80步60分钟与20步30分钟行业LSTM的布局不同，跨期限差异不解释为纯期限因果。", "", "## 每项实验卡片", ""]
+    for r in models:
+        channels={'A':'自身','B':'自身+81股市场','C':'自身+LOO行业','D':'自身+81股市场+LOO行业','E':'自身+市场+重复市场'}[r['scheme']]
+        lines += [f"### 60m / {r['model']} / {r['scheme']}", "", f"- 问题：{channels}用于下一60分钟预测的损失与覆盖；B/D识别市场以外的行业增量。", f"- 输入：同69股冻结60分钟观测、{channels}；处理为20日/80位置历史，沿用原截尾、对数目标和资格。", "- 训练：五扩展窗口；OLS带截距使用全拟合段；LSTM训练归一化、250日验证选最佳log-MSE轮次，seed42、batch1024、lr0.001、100轮上限、patience10。", f"- 输出：检查点、归一化（LSTM）、逐键预测、样本审计与资源记录；QLIKE={r['qlike']:.9f}，log-MSE={r['log_mse']:.9f}。", "- 来源：A/B沿用原共享/市场框架；C/D行业通道、E容量对照与分类一致性为本文增加。结论须结合配对区间，模型平均损失不单独证明新增信息有效。", "- 限制：静态行业、回顾性选池/截尾/零资格、单种子、已查看历史测试。", ""]
+    (out/'REPORT.md').write_text("\n".join(lines)+"\n")
+    primary=[r for r in summary if r['family']=='60m_primary']
+    fig,ax=plt.subplots(figsize=(7,3))
+    for i,r in enumerate(primary):
+        ax.plot([r['ci_low'],r['ci_high']],[i,i],color='#174d70')
+        ax.plot(r['improvement'],i,'o',color='#174d70')
+    ax.axvline(0,color='gray',linewidth=.8)
+    ax.set_yticks(range(len(primary)),[r['comparison'] for r in primary])
+    ax.set_xlabel('Stock-equal QLIKE improvement (95% interval)')
+    fig.tight_layout();fig.savefig(out/'industry60_summary.png',dpi=180);fig.savefig(out/'industry60_summary.pdf');plt.close(fig)
 
 
 def write_report(out, summary, comparisons, models, checks, coverage, sources):

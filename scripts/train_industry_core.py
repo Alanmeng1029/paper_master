@@ -19,30 +19,33 @@ from intraday_volatility.io import atomic_json,atomic_parquet
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument('--task',choices=['30m','daily2daily','intraday60m2daily'],default='30m')
+    p.add_argument('--task',choices=['30m','60m','daily2daily','intraday60m2daily'],default='30m')
     p.add_argument('--model',choices=['ols','lstm'],required=True)
     p.add_argument('--scheme',choices=list(CHANNELS),required=True)
     p.add_argument('--seed',type=int,choices=[42,43,44],default=42)
     p.add_argument('--window',type=int,choices=range(5))
     p.add_argument('--resume',action='store_true')
+    p.add_argument('--version',default=VERSION)
     a=p.parse_args()
-    if a.model=='ols' and (a.task!='30m' or a.scheme=='E' or a.seed!=42):raise ValueError('OLS only formal A-D 30m seed42')
-    project=Path(__file__).resolve().parent.parent; root=project/'artifacts/research_v3_author'; dest=root/VERSION
+    if a.model=='ols' and (a.task not in ['30m','60m'] or a.scheme=='E' or a.seed!=42):raise ValueError('OLS only formal A-D intraday seed42')
+    project=Path(__file__).resolve().parent.parent; root=project/'artifacts/research_v3_author'; dest=root/a.version
     cfg=yaml.safe_load((project/'configs/author_v3_mlp_mps.yaml').read_text())
     freeze=json.loads((dest/'freeze.json').read_text())
+    if freeze['version']!=a.version:raise ValueError('freeze version differs')
+    if a.task=='60m' and a.version!='industry_core_60m_frozen_v1':raise ValueError('60m requires independent frozen version')
     codes=freeze['training_members'];assert len(codes)==69
     calendar=pl.read_parquet(root/'reference/trading_calendar.parquet').filter('is_observed_market_day')['trade_date'].to_list()
     features=[dest/f'features/task={a.task}/scheme={a.scheme}/stock={c}/rows.parquet' for c in codes]
     for path in features:
         if digest(path)!=freeze['output_hashes'][str(path)]:raise ValueError(f'changed feature cache {path}')
-    width=(160 if a.task=='30m' else 20 if a.task=='daily2daily' else 23)*len(CHANNELS[a.scheme])
+    width=(160 if a.task=='30m' else 80 if a.task=='60m' else 20 if a.task=='daily2daily' else 23)*len(CHANNELS[a.scheme])
     columns=[f'f_{i:04}' for i in range(width)]
-    seq=20 if a.task in ['30m','daily2daily'] else 23
+    seq=80 if a.task=='60m' else 20 if a.task in ['30m','daily2daily'] else 23
     channels=width//seq
-    windows=list(fitting_windows(len(calendar))) if a.task=='30m' else list(nextday_fitting_windows(len(calendar),validation_days=250))
+    windows=list(fitting_windows(len(calendar))) if a.task in ['30m','60m'] else list(nextday_fitting_windows(len(calendar),validation_days=250))
     assert len(windows)==5
     hashes={str(path):digest(path) for path in [Path(__file__).resolve(),project/'src/intraday_volatility/industry_core.py',project/'src/intraday_volatility/fixed81_estimators.py',project/'src/intraday_volatility/fixed81_neural_data.py',project/'src/intraday_volatility/fixed81_contract.py',project/'src/intraday_volatility/fixed81_nextday.py',project/'configs/author_v3_mlp_mps.yaml',dest/'freeze.json']}
-    identity={'version':VERSION,'task':a.task,'model':a.model,'scheme':a.scheme,'seed':a.seed,'training_members':codes,'pooling_scope':'pooled','input_channels':CHANNELS[a.scheme],'sequence_length':seq,'channels':channels,'hashes':hashes,'torch':str(torch.__version__),'numpy':np.__version__,'windows':windows}
+    identity={'version':a.version,'task':a.task,'model':a.model,'scheme':a.scheme,'seed':a.seed,'training_members':codes,'pooling_scope':'pooled','input_channels':CHANNELS[a.scheme],'sequence_length':seq,'channels':channels,'hashes':hashes,'torch':str(torch.__version__),'numpy':np.__version__,'windows':windows}
     identity=json.loads(json.dumps(identity))
     job=dest/f'runs/task={a.task}/model={a.model}/scheme={a.scheme}/seed={a.seed}'
     if job.exists():
@@ -64,9 +67,9 @@ def main():
             temp=Path(temp)
             for c,path in zip(codes,features,strict=True):
                 frame=pl.read_parquet(path)
-                if a.task=='30m':
+                if a.task in ['30m','60m']:
                     start,end,finish=windows[wi]
-                    parts,rows=split_for_neural(frame,calendar,start,end,finish,8,250)
+                    parts,rows=split_for_neural(frame,calendar,start,end,finish,8 if a.task=='30m' else 4,250)
                     if a.model=='ols':parts['train']=pl.concat([parts['train'],parts['validation']])
                     audits.extend(rows)
                 else:
