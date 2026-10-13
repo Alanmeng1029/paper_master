@@ -63,12 +63,12 @@ header+=r'''
 \setlength{\parskip}{0.55em}
 \providecommand{\tightlist}{\setlength{\itemsep}{0.65em}\setlength{\parskip}{0pt}}
 \newcommand{\sourcenote}[1]{\par\vfill{\fontsize{7.5}{10}\selectfont\color{black!65}#1\par}}
-\title{A股日内已实现波动率\\预测中的共同信息}
-\subtitle{原论文框架迁移与扩展研究}
+\title{A股已实现波动率的\\日内共同性与预测研究}
+\subtitle{}
 \author{汇报人：孟祥源\quad 导师：郑明}
 \institute{复旦大学\quad 金融专业硕士学位论文开题汇报}
 \date{2026年10月}
-\hypersetup{pdftitle={A股日内已实现波动率预测中的共同信息：开题汇报},pdfauthor={孟祥源}}
+\hypersetup{pdftitle={A股已实现波动率的日内共同性与预测研究：开题汇报},pdfauthor={孟祥源}}
 \begin{document}
 \begin{frame}[plain]\titlepage\end{frame}
 '''

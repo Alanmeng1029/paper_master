@@ -56,7 +56,7 @@ def main():
     paths += [RELEASE / info['file'] for info in evidence.values()]
     paths += sorted((WORK / 'theme/SimplePlus').glob('*.sty'))
     manifest = {
-        'release': '2026-10-13', 'title': 'A股日内已实现波动率预测中的共同信息',
+        'release': '2026-10-13', 'title': 'A股已实现波动率的日内共同性与预测研究',
         'pages': 35, 'format': 'Beamer PDF', 'pdf': '开题汇报.pdf',
         'sha256': sha(source), 'evidence_manifest': str((RELEASE / 'manifest.json').relative_to(ROOT)),
         'source_sha256': {str(path.relative_to(ROOT)): sha(path) for path in paths},
