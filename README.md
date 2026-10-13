@@ -4,6 +4,8 @@
 
 Obsidian 知识库：[阅读首页](00_知识库首页.md)（打开本项目目录作为仓库）。
 
+**当前最终开题汇报（2026-10-13，35页）：[PDF](output/final/开题汇报.pdf) · [编辑与构建说明](output/开题报告/README.md) · [目录职责](output/README.md)。**
+
 文档总入口：[docs/INDEX.md](docs/INDEX.md) · [当前论文结果包](docs/paper_results/current/README.md) · [当前生产计划](docs/planning/PRODUCTION_PLAN.md)。
 
 完整学位论文正文与复现说明：[论文初稿](output/论文初稿/README.md)。行业核心与次日结果的新增检验：[现有预测稳健性复核](output/行业核心实验/现有预测稳健性复核/REPORT.md)。

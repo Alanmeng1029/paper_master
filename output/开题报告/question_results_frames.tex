@@ -1,0 +1,106 @@
+\begin{frame}{M1：日内共同性更强，月度变化更稳定}
+\setlength{\parskip}{0.25em}\renewcommand{\arraystretch}{1.1}\centering\includegraphics[width=\textwidth,height=4.75cm,keepaspectratio]{figures/g_M1_monthly.png}\par\smallskip\raggedright\small \textbf{原论文结论得到方向支持}：三个日内期限的月度平均共同性均高于日频，月度标准差约0.068—0.070，低于日频0.150。
+\sourcenote{81股、同104个月；月度逐股同期回归，再跨股等权。平均调整R²分别为日频0.243、10/30/60分钟0.448/0.519/0.529。描述性共同性不是预测准确率。}
+\end{frame}
+
+\begin{frame}{M1：A股未呈现原论文的收盘共同性峰值}
+\setlength{\parskip}{0.25em}\renewcommand{\arraystretch}{1.1}\centering\includegraphics[width=\textwidth,height=4.75cm,keepaspectratio]{figures/g_M1_slots.png}\par\smallskip\raggedright\small \textbf{日内位置模式存在差异}：末格在10/30/60分钟分别排名24/24、8/8、3/4。开盘、午后与收盘的相对形态不同，不预设A股共同性始终高于美股。
+\sourcenote{横轴为交易区间中心的累计交易分钟，虚线为上午与午后的分界，不计午休长度。三图统一纵轴尺度；逐股、逐交易格跨日期回归，股票等权。不同区间长度的分组分别解释。}
+\end{frame}
+
+\begin{frame}{M2：LSTM模型族领先，最优方案随指标变化}
+\setlength{\parskip}{0.25em}\renewcommand{\arraystretch}{1.1}\centering\includegraphics[width=\textwidth,height=4.75cm,keepaspectratio]{figures/g_M2_models30.png}\par\smallskip\raggedright\small \textbf{神经网络优势得到候选集内支持}：10分钟QLIKE/log-MSE最优分别为LSTM U/A，30分钟为LSTM A/U，60分钟均为LSTM A。模型族排名与S/U/A增量是两个问题。
+\sourcenote{图示30分钟全部16项候选，QLIKE采用对数横轴以保留LASSO极端值；两损失均越低越好。原文MLP/LSTM仅做U/A，A股沿用此范围；10分钟候选不含XGBoost。排名本身不证明交互机制或普遍显著性。}
+\end{frame}
+
+\begin{frame}{M2：30分钟完整候选结果与实现效用}
+\centering\fontsize{8}{8.9}\selectfont\renewcommand{\arraystretch}{0.94}\setlength{\tabcolsep}{9pt}
+\begin{tabular}{llrrr}\toprule
+模型 & 方案 & QLIKE $\downarrow$ & log-MSE $\downarrow$ & RU (\%) $\uparrow$\\\midrule
+SARIMA & S & 1.149273 & 0.935838 & 0.681412\\
+HAR & S & 0.515734 & 0.534471 & 2.553929\\
+HAR & U & 0.533505 & 0.559436 & 2.522464\\
+HAR & A & 0.376521 & 0.476268 & 3.028860\\
+OLS & S & 0.351906 & 0.456654 & 3.099655\\
+OLS & U & 0.372903 & 0.463206 & 3.028571\\
+OLS & A & 0.299948 & 0.418642 & 3.258595\\
+LASSO & S & 7.083024 & 0.462253 & -23.733619\\
+LASSO & U & 0.430580 & 0.461995 & 2.815383\\
+XGBOOST & S & 0.236861 & 0.381782 & 3.455528\\
+XGBOOST & U & 0.211718 & 0.329704 & 3.507228\\
+XGBOOST & A & 0.212308 & 0.333255 & 3.507262\\
+MLP & U & 0.210893 & 0.327143 & 3.507617\\
+MLP & A & 0.211596 & 0.330027 & 3.507127\\
+LSTM & U & 0.209150 & \textbf{0.323078} & 3.511743\\
+LSTM & A & \textbf{0.207424} & 0.323568 & \textbf{3.517645}\\
+\bottomrule\end{tabular}\par\smallskip\raggedright\fontsize{8}{10}\selectfont 30分钟样本中，LSTM增广模型的QLIKE最低。OLS增广后由0.372903降至0.299948，MLP与XGBoost未呈现同方向改善。
+\sourcenote{81股、696,314个共同预测观测。S=单股，U=共享，A=共享加市场。MLP/LSTM仅列U/A，不据此判断U对S收益。QLIKE对严重低估敏感，LASSO S不宜仅凭log-MSE判断。RU为无成本效用，非策略收益率。}
+\end{frame}
+
+\begin{frame}{M2：共享训练的收益依模型、期限与指标}
+\setlength{\parskip}{0.25em}\renewcommand{\arraystretch}{1.1}\centering\includegraphics[width=\textwidth,height=4.75cm,keepaspectratio]{figures/g_M2_shared.png}\par\smallskip\raggedright\small \textbf{U对S回答参数共享问题}：OLS/HAR在30/60分钟的QLIKE不改善，10分钟改善；其他模型与log-MSE需分别判断。LASSO的大幅改善伴随单股方案的极端QLIKE，不据此推出统一共享机制。
+\sourcenote{原论文因计算资源限制仅设置MLP/LSTM的U与A，A股沿用此范围，灰格标记无S方案，无法据此判断其共享收益。正值为相对损失下降，色彩在±30\%饱和；10分钟XGBoost无对照。}
+\end{frame}
+
+\begin{frame}{M2：线性市场增广结论保留，非线性收益有边界}
+\setlength{\parskip}{0.25em}\renewcommand{\arraystretch}{1.1}\centering\includegraphics[width=\textwidth,height=4.75cm,keepaspectratio]{figures/g_M2_market.png}\par\smallskip\raggedright\small \textbf{A对U回答市场输入问题}：OLS/HAR三个期限的两损失均改善。MLP与XGBoost现有增广对照的两指标均未改善，LSTM方向随指标与期限变化，原文“多数模型受益”的综合结论在A股只得到条件性支持。
+\sourcenote{股票等权、期限内共同样本；正值表示市场增广降低损失。色彩在±30\%饱和，灰格为无可用对照。均值方向与统计显著性分别解释，不以不同期限绝对损失判断最优频率。}
+\end{frame}
+
+\begin{frame}{M2：训练未见股票中的序列模型泛化例证}
+\setlength{\parskip}{0.25em}\renewcommand{\arraystretch}{1.1}\centering\includegraphics[width=\textwidth,height=4.75cm,keepaspectratio]{figures/g_M2_unseen.png}\par\smallskip\raggedright\small \textbf{固定参数后仍有模型差异}：16股60分钟比较中，LSTM与MLP的逐股中位损失较低。LSTM A的QLIKE中位数0.156930，单股OLS为0.213697；此为特定设定的泛化证据。
+\sourcenote{16只2021年上市股票不参与主模型估计，使用自身既有历史与窗前自身预处理；权重、归一化和81股市场固定。单股OLS训练设定不同，差距不能归因于参数共享；中位数与均值口径不混用。}
+\end{frame}
+
+\begin{frame}{M3：日内历史改善次日预测，但分辨率并非越细越好}
+\setlength{\parskip}{0.25em}\renewcommand{\arraystretch}{1.1}\centering\includegraphics[width=\textwidth,height=4.75cm,keepaspectratio]{figures/g_M3_resolution.png}\par\smallskip\raggedright\small \textbf{同一LSTM的双指标比较}：60分钟日内输入的QLIKE较低，30分钟U的log-MSE最低。10分钟A相对日频的QLIKE略差、log-MSE较好，最优输入需按指标说明。
+\sourcenote{81股、87,388个股票与日期共同观测；目标均为下一交易日全天RV，仅改变历史输入。U为共享训练，A另加市场。图中是描述性均值，不将所有差异称为显著改善。}
+\end{frame}
+
+\begin{frame}{M3：日内至次日的收益具有跨模型差异}
+\setlength{\parskip}{0.25em}\renewcommand{\arraystretch}{1.1}\centering\includegraphics[width=\textwidth,height=4.75cm,keepaspectratio]{figures/g_M3_models.png}\par\smallskip\raggedright\small \textbf{原论文的次日扩展得到部分支持}：LSTM较稳定，MLP与XGBoost的收益依分辨率和指标变化。原论文更广泛的日内优势，不能由单一LSTM结果代替全部模型验证。
+\sourcenote{24项非线性结果含6项日频基准，形成图中18项同模型同方案的日内对日频比较。正值更好；两图分别评价QLIKE和log-MSE。传统线性次日规格亦缺乏一致日内收益，其尾部误差单独解释。}
+\end{frame}
+
+\begin{frame}{M3：移除开盘首格的预测损失增加更大}
+\setlength{\parskip}{0.25em}\renewcommand{\arraystretch}{1.1}\centering\includegraphics[width=\textwidth,height=4.75cm,keepaspectratio]{figures/g_M3_ablation.png}\par\smallskip\raggedright\small \textbf{两个指标均显示开盘首格影响更大}：移除开盘、午后首格、收盘末格后重训，次日全天目标保持不变。该LSTM结果与原文收盘重要性的方向不同。
+\sourcenote{81股、同87,388个次日观测；移除当日第1/3/4个60分钟格的自身与市场输入。原文收盘重要性来自OLS系数，本页为LSTM重训消融，两者不能作为同方法严格否证。开盘减收盘损失的QLIKE日期块95\%区间为[0.004393,0.008241]。}
+\end{frame}
+
+\begin{frame}{N1：行业消融的评价范围与E对照}
+\setlength{\parskip}{0.25em}\renewcommand{\arraystretch}{1.1}\small \textbf{模型范围}：固定69股的30/60分钟行业输入对照覆盖OLS与LSTM，分别代表透明线性基准与序列模型。HAR、LASSO、MLP和XGBoost的原框架结果已展示，但不构成这些模型的同池行业增量证据。\par\medskip
+\textbf{三个关键输入}：\par
+$B=[\text{个股历史},\ \text{市场历史}]$\par
+$D=[\text{个股历史},\ \text{市场历史},\ \text{行业历史}]$\par
+$E=[\text{个股历史},\ \text{市场历史},\ \text{重复市场历史}]$\par\medskip
+\textbf{为什么重复市场？}：B为两通道，D和E均为三通道。E的第三通道是已有市场的复制，不增加独立信息，却改变输入维度与输入层参数化。若E也改善B，新增通道的收益就不能全部归于行业信息；D对E在同宽下辅助评价行业来源。
+\sourcenote{69股共享训练、固定81股市场，行业均值排除自身。E仅用于LSTM；同宽不等于优化路径相同。E是辅助诊断，不能单独证明容量收益或行业无效。}
+\end{frame}
+
+\begin{frame}{N1：OLS行业增量跨30/60分钟保持，LSTM指标不一致}
+\setlength{\parskip}{0.25em}\renewcommand{\arraystretch}{1.1}\centering\includegraphics[width=\textwidth,height=4.75cm,keepaspectratio]{figures/g_N1_increment.png}\par\smallskip\raggedright\small \textbf{双指标回答}：OLS的QLIKE改善约1.34\%/1.45\%，log-MSE也改善。LSTM在30分钟呈QLIKE略差、log-MSE略好，60分钟两者均略差，尚无一致行业收益。
+\sourcenote{固定69股、各期限内部B与D比较。QLIKE线段为5日同步日期块95\%区间；log-MSE图报告点估计，不据此宣称显著性。OLS QLIKE主比较Holm p为0.006/0.0044。30/60分钟LSTM序列布局不同，不解释为纯期限因果。}
+\end{frame}
+
+\begin{frame}{N1：等宽E对照的表现随指标与期限变化}
+\setlength{\parskip}{0.25em}\renewcommand{\arraystretch}{1.1}\centering\includegraphics[width=\textwidth,height=4.75cm,keepaspectratio]{figures/g_N1_E.png}\par\smallskip\raggedright\small \textbf{E并非普遍最优}：30分钟E的QLIKE优于D，但log-MSE较差；60分钟E的log-MSE较好，QLIKE仍不及B。通道宽度或优化变化可以影响结果，不应全部归功于行业信息。
+\sourcenote{同69股LSTM：D对B为(B−D)/B，E对B为(B−E)/B，D对E为(E−D)/E。30分钟D对E的QLIKE差异较明确，60分钟区间跨0；单次初始化下，E不能单独识别容量或优化机制。}
+\end{frame}
+
+\begin{frame}{N1：固定训练池的完整输入比较}
+\setlength{\parskip}{0.25em}\renewcommand{\arraystretch}{1.1}\centering\includegraphics[width=\textwidth,height=4.75cm,keepaspectratio]{figures/g_N1_full.png}\par\smallskip\raggedright\small \textbf{完整结果保留}：A为自身，B为自身与市场，C为自身与行业，D为三者，E重复市场。LSTM的绝对损失较低与行业边际收益不稳定可以同时成立。
+\sourcenote{全部18项30/60分钟同池输入方案，两损失的实际值直接标注。颜色表示相对各行B基准的改善，仅在同模型同期限行内解释；OLS不设置E，灰格不是零损失。30/60分钟目标不同，不能据跨行绝对值宣布最优期限。}
+\end{frame}
+
+\begin{frame}{M3与N1交叉：次日收益主要来自日内输入}
+\setlength{\parskip}{0.25em}\renewcommand{\arraystretch}{1.1}\centering\includegraphics[width=\textwidth,height=4.75cm,keepaspectratio]{figures/g_N1_nextday.png}\par\smallskip\raggedright\small \textbf{同标签分别评价两种增量}：69股LSTM的日内历史相对日频，在B/D下QLIKE下降约2.30\%/2.47\%，log-MSE也下降；新增行业输入本身没有一致次日增益。
+\sourcenote{74,428个共同次日观测。B=自身与市场，D另加行业；四项比较单独Holm校正，两个分辨率QLIKE p为0.035/0.046。行业QLIKE区间跨0；log-MSE仅描述点估计。此69股结果与81股结果分开评价。}
+\end{frame}
+
+\begin{frame}{原论文结论的A股支持程度与本文研究落点}
+\setlength{\parskip}{0.25em}\renewcommand{\arraystretch}{1.1}\small \textbf{方向支持}：日内共同性更强、月度变化更稳定；已评价候选中LSTM模型族领先，并提供训练未见股票的泛化例证。\par\medskip
+\textbf{条件性支持}：线性模型的市场增广收益保留。共享训练、非线性增广与日内至次日收益依模型、期限和损失指标而异，不概括为所有模型普遍受益。\par\medskip
+\textbf{时段差异}：未呈现原文收盘共同性峰值；A股LSTM开盘移除影响更大，但与原文OLS系数的重要性测量分别解释。\par\medskip
+\textbf{本文新增证据}：固定同池行业信息补充OLS，在LSTM中尚无一致收益。该差异引出N2对位置加权、信息门控与图关系表示的适配假设，既有结果不证明这些候选结构有效。
+\sourcenote{原论文依据：Zhang等（2024）共同性、预测比较与结论章节。A股证据受回顾性样本、全样本截尾、已分析历史测试和单次初始化限制；模型排名不等于已识别因果机制。}
+\end{frame}

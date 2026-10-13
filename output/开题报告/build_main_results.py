@@ -34,8 +34,8 @@ for r in block:
 with (D/'block_full.csv').open('w') as stream:
  writer=csv.writer(stream);writer.writerow(['model','scheme','stock_equal_qlike','stock_equal_log_mse','ru_percent']);writer.writerows(rows)
 heads=['模型','方案','QLIKE $\\downarrow$','log-MSE $\\downarrow$','RU (\\%) $\\uparrow$']
-claim='LSTM A的QLIKE最低，LSTM U的log-MSE最低；市场增广对不同模型的影响不同。'
-note='81股、696,314共同键、五窗口；S=Single，U=Universal，A=Augmented。三指标均来自原冻结30分钟完整16项结果；RU为无交易成本实现效用，非策略收益率。Augmented LASSO无可核验入口，未纳入。平均排名不等于普遍显著胜出。'
+claim='30分钟样本中，LSTM增广模型的QLIKE最低。OLS增广后由0.372903降至0.299948，MLP与XGBoost未呈现同方向改善。'
+note='81股、696,314个共同预测观测。S=单股，U=共享，A=共享加市场。MLP/LSTM仅列U/A，不据此判断U对S收益。QLIKE对严重低估敏感，LASSO S不宜仅凭log-MSE判断。RU为无成本效用，非策略收益率。'
 latex_rows=[r[:] for r in rows]
 for r in latex_rows:
  if r[0]=='LSTM':
@@ -53,14 +53,14 @@ ax.set_xticks(range(4),labels,fontproperties=f);ax.set_ylabel('股票等权QLIKE
 for ext in ['pdf','png']:fig.savefig(F/f'main_02_daily.{ext}',dpi=220,bbox_inches='tight')
 plt.close(fig)
 for t,l in zip(tasks,labels):rows.append([l,*[f"{float(next(r for r in daily if r['task']==t and r['model']=='lstm' and r['scheme']==c)['stock_equal_qlike']):.6f}" for c in ['universal','augmented']]])
-claim='每日收盘后预测下一交易日全天RV。\\par 60分钟日内输入的LSTM A优于日频同方案；10分钟A略差。增益依赖频率与方案。'
-note='81股、87,388个共同次日预测键；冻结协议。图中为LSTM同模型对照。完整非线性结果另含MLP/XGBoost共24项；显著性按配对检验分别报告。'
-tex+=frame('已有结果二：日内信息能否改善次日预测','main_02_daily',['输入','LSTM U','LSTM A'],rows,claim,note);markdown('日内信息预测次日全天RV','main_02_daily',['输入','LSTM U','LSTM A'],rows,claim.replace('\\par','')+' '+note)
+claim='表中均为QLIKE，越低越好。U为共享训练，A另加市场历史。\\par 各方案预测同一次日全天RV，只改变历史输入分辨率。60分钟输入平均损失较低，10分钟增广方案略差，方向依赖输入方案。'
+note='每日收盘后预测下一交易日全天RV；81股、87,388个股票与日期预测观测。表中为同模型、同目标的描述性比较，均值排序不代表普遍显著优势。'
+tex+=frame('次日扩展：历史输入分辨率与预测表现','main_02_daily',['输入','LSTM U','LSTM A'],rows,claim,note);markdown('日内信息预测次日全天RV','main_02_daily',['输入','LSTM U','LSTM A'],rows,claim.replace('\\par','')+' '+note)
 abl=csvread('ablation.csv');names=['drop_open60m','drop_close60m','drop_early_afternoon60m'];labels=['移除开盘','移除收盘','移除午后首段'];rs=[next(r for r in abl if r['variant']==n) for n in names];vals=[float(r['delta_qlike_vs_full']) for r in rs]
 plot('main_03_ablation',labels,vals,'移除后QLIKE增加（越大表示该时段越重要）');rows=[[l,f'{float(r["stock_equal_qlike"]):.6f}',f'+{v:.6f}'] for l,r,v in zip(labels,rs,vals)]
-claim='完整60分钟LSTM A：QLIKE=0.108330。\\par 移除开盘后重新训练，损失恶化最大；为A股日内时间结构提供证据。'
-note='同一87,388个次日评价键。开盘与收盘移除的配对差之5日块95\\%区间：[0.004393, 0.008241]。结论限于该任务、架构与冻结协议；不推断市场机制因果。'
-tex+=frame('已有结果三：开盘与收盘信息的预测价值','main_03_ablation',['重训消融','QLIKE','较完整模型'],rows,claim,note);markdown('开收盘时段重训消融','main_03_ablation',['重训消融','QLIKE','较完整模型'],rows,claim.replace('\\par','')+' '+note)
+claim='完整LSTM增广模型：QLIKE=0.108330。\\par 移除当日对应60分钟输入后重新训练，次日全天目标保持不变。开盘首段移除后的损失增幅最大。'
+note='81股、87,388个共同次日预测观测。开盘、午后首段、收盘分别指当日第1、第3、第4个60分钟交易格，自身与市场通道同时移除。“开盘移除损失减收盘移除损失”的95\\%日期块区间为[0.004393, 0.008241]。结论限于该任务与模型。'
+tex+=frame('次日扩展：移除时段输入的预测比较','main_03_ablation',['重训消融','QLIKE','较完整模型'],rows,claim,note);markdown('开收盘时段重训消融','main_03_ablation',['重训消融','QLIKE','较完整模型'],rows,claim.replace('\\par','')+' '+note)
 ind=json.loads((D/'industry.json').read_text());labels=['市场 LSTM','行业 LSTM','市场 OLS','行业 OLS'];vals=[r['stock_equal_qlike'] for r in ind];plot('main_04_industry',labels,vals,'股票等权QLIKE（越低越好）');rows=[[l,f'{v:.6f}'] for l,v in zip(labels,vals)]
 claim='行业LSTM优于行业OLS；市场LSTM整体优于行业LSTM。\\par 当前同时改变训练池和输入，后续以固定池四通道对照识别行业净增量。'
 note='69股、15个非单例行业、592,783个共同区间键；静态行业标签。股票等权QLIKE差为0.002073；DM时点平均差0.001878（p=0.0131）权重不同，不混作同一效应量。'

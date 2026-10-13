@@ -25,5 +25,14 @@ for TASK_DOC in 开题报告 开题汇报; do
     printf '%s\n' 'No existing Tectonic or XeLaTeX found. Open the TeX source in the Codex LaTeX editor.' >&2
     exit 1
   fi
-  cp "build/$TASK_DOC.pdf" "$TASK_DOC.pdf"
+  python3 - "$TASK_DOC" <<'PY_COPY'
+from pathlib import Path
+import os, sys
+name = sys.argv[1]
+source = Path('build') / (name + '.pdf')
+output = Path(name + '.pdf')
+temporary = output.with_name(output.name + '.new')
+temporary.write_bytes(source.read_bytes())
+os.replace(temporary, output)
+PY_COPY
 done

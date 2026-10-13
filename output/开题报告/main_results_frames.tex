@@ -18,10 +18,10 @@ MLP & U & 0.210893 & 0.327143 & 3.507617\\
 MLP & A & 0.211596 & 0.330027 & 3.507127\\
 LSTM & U & 0.209150 & \textbf{0.323078} & 3.511743\\
 LSTM & A & \textbf{0.207424} & 0.323568 & \textbf{3.517645}\\
-\bottomrule\end{tabular}\par\smallskip\raggedright\fontsize{8}{10}\selectfont LSTM A的QLIKE最低，LSTM U的log-MSE最低；市场增广对不同模型的影响不同。
-\sourcenote{81股、696,314共同键、五窗口；S=Single，U=Universal，A=Augmented。三指标均来自原冻结30分钟完整16项结果；RU为无交易成本实现效用，非策略收益率。Augmented LASSO无可核验入口，未纳入。平均排名不等于普遍显著胜出。}
+\bottomrule\end{tabular}\par\smallskip\raggedright\fontsize{8}{10}\selectfont 30分钟样本中，LSTM增广模型的QLIKE最低。OLS增广后由0.372903降至0.299948，MLP与XGBoost未呈现同方向改善。
+\sourcenote{81股、696,314个共同预测观测。S=单股，U=共享，A=共享加市场。MLP/LSTM仅列U/A，不据此判断U对S收益。QLIKE对严重低估敏感，LASSO S不宜仅凭log-MSE判断。RU为无成本效用，非策略收益率。}
 \end{frame}
-\begin{frame}{已有结果二：日内信息能否改善次日预测}
+\begin{frame}{次日扩展：历史输入分辨率与预测表现}
 \begin{columns}[T]\begin{column}{0.54\textwidth}
 \includegraphics[width=\linewidth]{figures/main_02_daily.pdf}
 \end{column}\begin{column}{0.45\textwidth}\fontsize{8.5}{11.5}\selectfont\setlength{\tabcolsep}{3pt}
@@ -32,11 +32,11 @@ LSTM & A & \textbf{0.207424} & 0.323568 & \textbf{3.517645}\\
 日内30分钟 & 0.110698 & 0.109556\\
 日内60分钟 & 0.109776 & 0.108330\\
 \bottomrule\end{tabular}\par\medskip
-每日收盘后预测下一交易日全天RV。\par 60分钟日内输入的LSTM A优于日频同方案；10分钟A略差。增益依赖频率与方案。
+表中均为QLIKE，越低越好。U为共享训练，A另加市场历史。\par 各方案预测同一次日全天RV，只改变历史输入分辨率。60分钟输入平均损失较低，10分钟增广方案略差，方向依赖输入方案。
 \end{column}\end{columns}
-\sourcenote{81股、87,388个共同次日预测键；冻结协议。图中为LSTM同模型对照。完整非线性结果另含MLP/XGBoost共24项；显著性按配对检验分别报告。}
+\sourcenote{每日收盘后预测下一交易日全天RV；81股、87,388个股票与日期预测观测。表中为同模型、同目标的描述性比较，均值排序不代表普遍显著优势。}
 \end{frame}
-\begin{frame}{已有结果三：开盘与收盘信息的预测价值}
+\begin{frame}{次日扩展：移除时段输入的预测比较}
 \begin{columns}[T]\begin{column}{0.54\textwidth}
 \includegraphics[width=\linewidth]{figures/main_03_ablation.pdf}
 \end{column}\begin{column}{0.45\textwidth}\fontsize{8.5}{11.5}\selectfont\setlength{\tabcolsep}{3pt}
@@ -46,24 +46,24 @@ LSTM & A & \textbf{0.207424} & 0.323568 & \textbf{3.517645}\\
 移除收盘 & 0.110657 & +0.002327\\
 移除午后首段 & 0.109766 & +0.001436\\
 \bottomrule\end{tabular}\par\medskip
-完整60分钟LSTM A：QLIKE=0.108330。\par 移除开盘后重新训练，损失恶化最大；为A股日内时间结构提供证据。
+完整LSTM增广模型：QLIKE=0.108330。\par 移除当日对应60分钟输入后重新训练，次日全天目标保持不变。开盘首段移除后的损失增幅最大。
 \end{column}\end{columns}
-\sourcenote{同一87,388个次日评价键。开盘与收盘移除的配对差之5日块95\%区间：[0.004393, 0.008241]。结论限于该任务、架构与冻结协议；不推断市场机制因果。}
+\sourcenote{81股、87,388个共同次日预测观测。开盘、午后首段、收盘分别指当日第1、第3、第4个60分钟交易格，自身与市场通道同时移除。“开盘移除损失减收盘移除损失”的95\%日期块区间为[0.004393, 0.008241]。结论限于该任务与模型。}
 \end{frame}
 
-\begin{frame}{固定69股：控制市场后的行业增量}
+\begin{frame}{行业扩展：下一30分钟的条件信息增量}
 \begin{columns}[T]\begin{column}{0.53\textwidth}\includegraphics[width=\linewidth]{figures/core_industry.pdf}\end{column}\begin{column}{0.46\textwidth}\fontsize{8}{11}\selectfont\setlength{\tabcolsep}{3pt}
 \begin{tabular}{lrr}\toprule 对照 & 改善 & 改善股占比\\\midrule
 OLS B→D & +0.00412 & 71\%\\
 LSTM B→D & -0.00075 & 38\%\\
 LSTM B→E & +0.00121 & 68\%\\
 LSTM E→D & -0.00197 & 17\%\\
-\bottomrule\end{tabular}\par\medskip 行业增量随模型而异：OLS五窗均改善，LSTM仅两窗改善。重复市场E优于D，不能把增加通道解释为行业信息收益。\end{column}\end{columns}\sourcenote{同69股、静态15行业、五窗口；B=自身+固定81股市场，D=B+LOO行业。5日同步日期块5000次。历史测试已查看，属探索性评价。仅seed42；B/D主比较Holm校正；容量对照为探索性。E=自身+市场+重复市场等宽对照，完整结果另表。}\end{frame}
-\begin{frame}{同标签次日验证：分辨率与行业信息}
+\bottomrule\end{tabular}\par\medskip 改善为基准损失减扩展损失。OLS加入行业后改善约1.34\%，五个窗口方向均为正。LSTM行业方案D未优于同宽重复市场方案E，行业收益具有模型差异。\end{column}\end{columns}\sourcenote{69股、15个静态行业；B=自身与市场，D=B加排除自身的行业历史，E=B加重复市场。图中为5日同步日期块95\%区间，未经多重校正；OLS/LSTM的B与D比较另作Holm校正，E为探索性诊断。结果基于单次随机初始化，不能代表初始化稳定性。}\end{frame}
+\begin{frame}{次日扩展：分辨率与行业信息的分别比较}
 \begin{columns}[T]\begin{column}{0.53\textwidth}\includegraphics[width=\linewidth]{figures/core_nextday.pdf}\end{column}\begin{column}{0.46\textwidth}\fontsize{8}{11}\selectfont\setlength{\tabcolsep}{3pt}
 \begin{tabular}{lrr}\toprule 对照 & 改善 & 改善股占比\\\midrule
 日频 B→D & -0.00020 & 45\%\\
 日内60m B→D & -0.00001 & 49\%\\
 B：日频→日内 & +0.00257 & 70\%\\
 D：日频→日内 & +0.00276 & 72\%\\
-\bottomrule\end{tabular}\par\medskip 日内输入在B/D下均降低次日损失，Holm校正p为0.035/0.046；行业新增通道尚无明确收益。日内优势分别覆盖4/5、3/5窗口。\end{column}\end{columns}\sourcenote{同69股、静态15行业、五窗口；B=自身+固定81股市场，D=B+LOO行业。5日同步日期块5000次。历史测试已查看，属探索性评价。次日四项比较单独Holm校正；23位置=此前19日+当日4个60分钟格，目标为次日全天。}\end{frame}
+\bottomrule\end{tabular}\par\medskip 本页均为LSTM共享模型。B、D下日内输入较日频分别降低QLIKE约2.30\%、2.47\%，校正p为0.035、0.046。改善覆盖4/5、3/5窗口。新增行业输入的区间跨0，尚无明确正增量。\end{column}\end{columns}\sourcenote{所有方案预测同一次日全天RV，仅改变日频或日内输入，以及是否加入行业。69股、15行业，与前述81股结果分开评价。B=自身与市场，D=B加行业。5日块95\%区间未经多重校正，p值对四项次日比较作Holm校正；结果为探索性历史证据。}\end{frame}

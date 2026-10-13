@@ -44,3 +44,8 @@ output/行业核心实验/*
 !output/行业核心实验/README.md
 !output/行业核心实验/协议与运行说明.md
 .obsidian/
+
+# Reviewed proposal release and figures are small, intentional deliverables.
+!output/final/开题汇报.pdf
+!output/final/manifest.json
+!output/开题报告/figures/g_*.png

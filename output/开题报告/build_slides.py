@@ -1,7 +1,8 @@
 """Render the reviewed slide manuscript with the vendored, unmodified SimplePlus theme."""
 from pathlib import Path
-import re, subprocess
+import re, subprocess, sys
 P=Path(__file__).resolve().parent
+subprocess.run([sys.executable,str(P/'build_question_results.py')],check=True)
 src=(P/'开题汇报_完整内容稿.md').read_text()
 parts=re.split(r'^## 第([^\n]+)\n',src,flags=re.M)
 slides=[]
@@ -12,7 +13,10 @@ for i in range(1,len(parts),2):
   assert len(refs)==11
   slides.extend([('主要参考文献：测量、模型与共同信息','\n\n'.join(refs[:5])),('主要参考文献：中国市场与统计评价','\n\n'.join(refs[5:]))])
  else: slides.append((key.split('：',1)[1],body))
-assert len(slides) in (24,25)
+assert len(slides)==35
+for _, slide_body in slides:
+ if re.search(r'先补|补30分钟|补60分钟|待完成|本轮不|45\s*项拟合|首窗验收|不追加训练',slide_body):
+  raise ValueError('Internal execution text must not appear in presentation copy')
 
 def latex(s):
  return subprocess.run(['pandoc','-f','markdown+tex_math_dollars','-t','latex','--wrap=none'],input=s,text=True,capture_output=True,check=True).stdout.strip()
@@ -28,7 +32,7 @@ def body_latex(s):
     cells=[c.strip() for c in lines[i].strip('|').split('|')]
     if not all(re.fullmatch(r':?-+:?',c) for c in cells): rows.append(cells)
     i+=1
-   n=len(rows[0]); spec='p{2.3cm}YY' if rows[0][0]=='时间' else 'Y'*n
+   n=len(rows[0]); spec='p{2.7cm}YY' if rows[0][0]=='时间' else 'Y'*n
    table='\\begin{tabularx}{\\textwidth}{'+spec+'}\\toprule\n'
    for j,row in enumerate(rows):
     table+=' & '.join(('\\textbf{'+latex(c)+'}') if j==0 else latex(c) for c in row)+r'\\'+'\n'
@@ -60,7 +64,7 @@ header+=r'''
 \providecommand{\tightlist}{\setlength{\itemsep}{0.65em}\setlength{\parskip}{0pt}}
 \newcommand{\sourcenote}[1]{\par\vfill{\fontsize{7.5}{10}\selectfont\color{black!65}#1\par}}
 \title{A股日内已实现波动率\\预测中的共同信息}
-\subtitle{跨股票池化与市场增量的实证研究}
+\subtitle{原论文框架迁移与扩展研究}
 \author{汇报人：孟祥源\quad 导师：郑明}
 \institute{复旦大学\quad 金融专业硕士学位论文开题汇报}
 \date{2026年10月}
@@ -68,19 +72,23 @@ header+=r'''
 \begin{document}
 \begin{frame}[plain]\titlepage\end{frame}
 '''
-sections={2:'一、选题来源和意义',6:'二、研究计划',17:'三、主要参考文献',19:'四、论文工作计划'}
-notes={2:'来源：开题报告1.1；Zhang等（2024）为直接研究起点。',3:'来源：开题报告1.2；完整书目信息见第17–18页。',4:'预印本全文尚待核对，相关定位将在正式文献综述中继续确认。',7:'固定81股为回顾性基线；研究结论的外推范围需另行验证。',9:'LOO表示leave-one-out，即从市场均值中排除被解释股票自身。',11:'历史同一时段预测与Ridge为拟补基准；各模型实现来源单独审计。',14:'依据：Patton（2011）；Diebold与Mariano（1995）；Hansen等（2011）。'}
+sections={2:'一、选题来源和意义',5:'二、研究计划',16:'三、主要参考文献',18:'四、论文工作计划'}
+notes={2:'直接研究起点：Zhang等（2024）。',3:'完整书目信息见第16–17页。',6:'固定81股为回顾性基线；研究结论的外推范围需另行验证。',8:'M1为同期共同性测量，M3为次日预测输入消融，二者分别解释。',10:'Attention/GRN参考Lim等（2021）；GNN参考Zhang等（2025），均为已有方法的候选适配。',13:'依据：Patton（2011）；Diebold与Mariano（1995）；Hansen等（2011）。'}
 result=header
-for num,(title,body) in enumerate(slides[1:20],2):
+for num,(title,body) in enumerate(slides[1:19],2):
  if num in sections: result+='\\section{'+sections[num]+'}\n'
  result+='\n% PAGE '+str(num)+'\n\\begin{frame}{'+latex(title)+'}\n'
- if num in [17,18]: result+='\\fontsize{8.5}{11.5}\\selectfont\n'
+ if num in [16,17]: result+='\\fontsize{8.5}{11.5}\\selectfont\n'
  else: result+='\\small\n'
- if num==19: result+='\\renewcommand{\\arraystretch}{1.10}\n'
+ if num==3: result+=r'\renewcommand{\arraystretch}{1.05}\setlength{\parskip}{0.25em}\renewcommand{\tightlist}{\setlength{\itemsep}{0.3em}\setlength{\parskip}{0pt}}'+'\n'
+ if num==15: result+=r'\renewcommand{\arraystretch}{1.15}'+'\n'
+ if num==5: result+=r'\setlength{\parskip}{0.25em}\renewcommand{\tightlist}{\setlength{\itemsep}{0.3em}\setlength{\parskip}{0pt}}'+'\n'
+ if num==18: result+='\\renewcommand{\\arraystretch}{1.10}\n'
+ if num in [7,10,11,13,15]: result+=r'\setlength{\parskip}{0.4em}\renewcommand{\tightlist}{\setlength{\itemsep}{0.45em}\setlength{\parskip}{0pt}}'+'\n'
  result+=body_latex(body)+'\n'
  if num in notes:result+='\\sourcenote{'+notes[num]+'}\n'
  result+='\\end{frame}\n'
-result+='\\section{五、已完成实验与初步结果}\n'+(P/'main_results_frames.tex').read_text()+'\n\\end{document}\n'
+result+='\\section{五、前期研究结果}\n'+(P/'question_results_frames.tex').read_text()+'\n\\end{document}\n'
 assert result.count('\\begin{frame}')==len(slides)
 (P/'开题汇报.tex').write_text(result)
 print(f'Wrote {len(slides)}-page SimplePlus deck.')

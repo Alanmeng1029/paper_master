@@ -1,0 +1,106 @@
+[
+  {
+    "candidate": "lstm_universal",
+    "n": 2085481,
+    "symbols": 81,
+    "log_mse": 0.5011036321888112,
+    "qlike": 0.3115885053814511,
+    "ru_percent": 3.2788417073216642
+  },
+  {
+    "candidate": "lstm_augmented",
+    "n": 2085481,
+    "symbols": 81,
+    "log_mse": 0.5008525396155493,
+    "qlike": 0.314761377939472,
+    "ru_percent": 3.2683694528147567
+  },
+  {
+    "candidate": "mlp_universal",
+    "n": 2085481,
+    "symbols": 81,
+    "log_mse": 0.5076371259428415,
+    "qlike": 0.3151389648701478,
+    "ru_percent": 3.2707729085759167
+  },
+  {
+    "candidate": "mlp_augmented",
+    "n": 2085481,
+    "symbols": 81,
+    "log_mse": 0.5125688678655003,
+    "qlike": 0.3200200845853626,
+    "ru_percent": 3.257536426698174
+  },
+  {
+    "candidate": "ols_augmented",
+    "n": 2085481,
+    "symbols": 81,
+    "log_mse": 0.6164095254281328,
+    "qlike": 0.49087640858699794,
+    "ru_percent": 2.7064332477570843
+  },
+  {
+    "candidate": "ols_universal",
+    "n": 2085481,
+    "symbols": 81,
+    "log_mse": 0.663183882835209,
+    "qlike": 0.5553362519454319,
+    "ru_percent": 2.508120700918597
+  },
+  {
+    "candidate": "har_augmented",
+    "n": 2085481,
+    "symbols": 81,
+    "log_mse": 0.6751145990934683,
+    "qlike": 0.5894261102318505,
+    "ru_percent": 2.391575527757718
+  },
+  {
+    "candidate": "lasso_universal",
+    "n": 2085481,
+    "symbols": 81,
+    "log_mse": 0.6613428268716326,
+    "qlike": 0.6496044626299678,
+    "ru_percent": 2.152410189049024
+  },
+  {
+    "candidate": "har_universal",
+    "n": 2085481,
+    "symbols": 81,
+    "log_mse": 0.7409027090157738,
+    "qlike": 0.6775436359461021,
+    "ru_percent": 2.138479736023416
+  },
+  {
+    "candidate": "ols_single",
+    "n": 2085481,
+    "symbols": 81,
+    "log_mse": 0.6480142622544992,
+    "qlike": 0.7094404694428587,
+    "ru_percent": 1.8770497362220686
+  },
+  {
+    "candidate": "har_single",
+    "n": 2085481,
+    "symbols": 81,
+    "log_mse": 0.7163332494467317,
+    "qlike": 0.7215702074037754,
+    "ru_percent": 1.9253623523541705
+  },
+  {
+    "candidate": "lasso_single",
+    "n": 2085481,
+    "symbols": 81,
+    "log_mse": 0.6491083544505782,
+    "qlike": 19.715525905613116,
+    "ru_percent": -74.04857475280815
+  },
+  {
+    "candidate": "sarima_single",
+    "n": 2085481,
+    "symbols": 81,
+    "log_mse": 1.04614882358894,
+    "qlike": 1269.6296575804656,
+    "ru_percent": -5072.113622285145
+  }
+]

@@ -1,0 +1,67 @@
+{
+  "monthly": {
+    "file": "monthly.csv",
+    "source": "artifacts/research_v3_author/reports_current/commonality_daily_intraday/monthly_commonality_panel.csv",
+    "sha256": "9f66110392366c644973d2319b7addd78e8e770a521bb180cea1d4f9674e5f89"
+  },
+  "monthly_summary": {
+    "file": "monthly_summary.csv",
+    "source": "artifacts/research_v3_author/reports_current/commonality_daily_intraday/comparison_summary.csv",
+    "sha256": "ab449b1ec47e31415f7b4ee0f9d6b83e03cc6e30511a793393015f8a06a291fa"
+  },
+  "slots": {
+    "file": "slots.csv",
+    "source": "artifacts/research_v3_author/reports_current/slot_commonality_corrected/slot_summary.csv",
+    "sha256": "0960794a5311b14907e8400dd265f4c6b95cb19839e619a2c13a1ccb7c146990"
+  },
+  "unseen": {
+    "file": "unseen.csv",
+    "source": "artifacts/research_v3_author/table4_unseen_2021_expanded_60m/per_stock.csv",
+    "sha256": "b8d7d1664ab7b75170692afde987d538be9ae1923014ea43a22fd6131028a617"
+  },
+  "nextday": {
+    "file": "nextday.csv",
+    "source": "artifacts/research_v3_author/reports_current/nextday_nonlinear/summary.csv",
+    "sha256": "6d729026f08db37b0c271b666f55f454f2f51a56c9fe3b2dd040d85af6a3cd85"
+  },
+  "ablation": {
+    "file": "ablation.csv",
+    "source": "artifacts/research_v3_author/reports_current/figure12_lstm_ablation/summary.csv",
+    "sha256": "0969dc52bb31080318ef2de17372219001519ce6fc046eb39b78c446450b0557"
+  },
+  "industry30": {
+    "file": "industry30.csv",
+    "source": "output/行业核心实验/全量结果/model_summary.csv",
+    "sha256": "04834852a35fcccbed421a47c786b764199f664e0f34be6b62f9b8d6200ea94d"
+  },
+  "paired30": {
+    "file": "paired30.csv",
+    "source": "output/行业核心实验/全量结果/paired_comparisons.csv",
+    "sha256": "80f33611a0dd412007d0830927fdf7da6ab791d0ebaa18fe91f2cd0179159d28"
+  },
+  "industry60": {
+    "file": "industry60.csv",
+    "source": "output/60分钟行业扩展/全量结果/model_summary.csv",
+    "sha256": "3897d141ac6d215cf870ec8e09b84cb22c8db4ab9ddc64e793d810e8dce08ddc"
+  },
+  "paired60": {
+    "file": "paired60.csv",
+    "source": "output/60分钟行业扩展/全量结果/paired_comparisons.csv",
+    "sha256": "6884e8e65bcaba6d9c28f05b4b596aebf1c4b8201fcfd67421586eef00948068"
+  },
+  "h10": {
+    "file": "h10.json",
+    "source": "artifacts/research_v3_author/reports_current/horizon=10/summary.json",
+    "sha256": "021b1e9ed3bc4523d2099059d157f1b9e9846abb8b557aaafeb7ed456fcd1a24"
+  },
+  "h30": {
+    "file": "h30.json",
+    "source": "artifacts/research_v3_author/reports_current/horizon=30/summary.json",
+    "sha256": "3e9dbbfe57395f192909c7504ec1bea8b8b0bf146b40da28475b6f31316568d4"
+  },
+  "h60": {
+    "file": "h60.json",
+    "source": "artifacts/research_v3_author/reports_current/horizon=60/summary.json",
+    "sha256": "d3aaf491b14e16f72f32dd1051b96f4d02fd7f38096b2cf5ee3f30591ac7ca2b"
+  }
+}

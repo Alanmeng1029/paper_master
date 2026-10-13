@@ -38,13 +38,13 @@ def main():
     data=proposal/'figures/data';shutil.copyfile(source/'paired_comparisons.csv',data/'industry_core_comparisons.csv');shutil.copyfile(source/'model_summary.csv',data/'industry_core_summary.csv')
     (data/'industry_core_sources.json').write_text(json.dumps({'source':str(source),'validation_sha256':digest(source/'validation.json'),'input_hashes':validation['input_hashes']},ensure_ascii=False,indent=2))
     tex=[];md=[]
-    for num,title,stem,rows,labels in [(24,'固定69股：控制市场后的行业增量','core_industry',rows30,labels30),(25,'同标签次日验证：分辨率与行业信息','core_nextday',rowsday,labelsday)]:
+    for num,title,stem,rows,labels in [(24,'行业扩展：下一30分钟的条件信息增量','core_industry',rows30,labels30),(25,'次日扩展：分辨率与行业信息的分别比较','core_nextday',rowsday,labelsday)]:
         table_rows='\n'.join(f"{label} & {r['improvement']:+.5f} & {r['stock_improved_fraction']:.0%}".replace('%',r'\%')+r'\\' for label,r in zip(labels,rows))
-        note='同69股、静态15行业、五窗口；B=自身+固定81股市场，D=B+LOO行业。5日同步日期块5000次。历史测试已查看，属探索性评价。'
-        if num==24:note+='仅seed42；B/D主比较Holm校正；容量对照为探索性。E=自身+市场+重复市场等宽对照，完整结果另表。'
-        else:note+='次日四项比较单独Holm校正；23位置=此前19日+当日4个60分钟格，目标为次日全天。'
-        takeaway=('行业增量随模型而异：OLS五窗均改善，LSTM仅两窗改善。重复市场E优于D，不能把增加通道解释为行业信息收益。' if num==24 else '日内输入在B/D下均降低次日损失，Holm校正p为0.035/0.046；行业新增通道尚无明确收益。日内优势分别覆盖4/5、3/5窗口。')
-        tex.append(r'\begin{frame}{'+title+'}\n'+r'\begin{columns}[T]\begin{column}{0.53\textwidth}\includegraphics[width=\linewidth]{figures/'+stem+'.pdf}'+r'\end{column}\begin{column}{0.46\textwidth}\fontsize{8}{11}\selectfont\setlength{\tabcolsep}{3pt}'+ '\n'+r'\begin{tabular}{lrr}\toprule 对照 & 改善 & 改善股占比\\\midrule'+'\n'+table_rows+'\n'+r'\bottomrule\end{tabular}\par\medskip '+takeaway+r'\end{column}\end{columns}\sourcenote{'+note+r'}\end{frame}'+'\n')
+        note='69股、15个静态行业；B=自身与市场，D=B加排除自身的行业历史。5日同步日期块95%区间未经多重校正，结果为探索性历史证据。'
+        if num==24:note+='OLS/LSTM的B与D比较另作Holm校正。E=B加重复市场，为同宽探索性对照；结果基于单次随机初始化。'
+        else:note+='所有方案预测同一次日全天RV，仅改变历史分辨率与行业输入。p值对四项次日比较作Holm校正，与81股表分开评价。'
+        takeaway=('改善为基准损失减扩展损失。OLS加入行业后改善约1.34\\%，五个窗口方向均为正。LSTM行业方案D未优于同宽重复市场方案E，行业收益具有模型差异。' if num==24 else '本页均为LSTM共享模型。B、D下日内输入较日频分别降低QLIKE约2.30\\%、2.47\\%，校正p为0.035、0.046。改善覆盖4/5、3/5窗口。新增行业输入的区间跨0，尚无明确正增量。')
+        tex.append(r'\begin{frame}{'+title+'}\n'+r'\begin{columns}[T]\begin{column}{0.53\textwidth}\includegraphics[width=\linewidth]{figures/'+stem+'.pdf}'+r'\end{column}\begin{column}{0.46\textwidth}\fontsize{8}{11}\selectfont\setlength{\tabcolsep}{3pt}'+ '\n'+r'\begin{tabular}{lrr}\toprule 对照 & 改善 & 改善股占比\\\midrule'+'\n'+table_rows+'\n'+r'\bottomrule\end{tabular}\par\medskip '+takeaway+r'\end{column}\end{columns}\sourcenote{'+note.replace('%',r'\%')+r'}\end{frame}'+'\n')
         md.append(f'## 第{num}页：{title}\n\n![{title}](figures/{stem}.png)\n\n| 对照 | QLIKE改善 | 95%区间 | 改善股占比 |\n|---|---:|---|---:|\n'+''.join(f"| {label} | {r['improvement']:+.6f} | [{r['ci_low']:.6f}, {r['ci_high']:.6f}] | {r['stock_improved_fraction']:.1%} |\n" for label,r in zip(labels,rows))+'\n'+takeaway+'\n\n'+note+'\n\n')
     frames=proposal/'main_results_frames.tex';parts=frames.read_text().split(r'\begin{frame}')
     if len(parts)<4:raise ValueError('existing three core result frames missing')

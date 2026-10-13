@@ -1,0 +1,3 @@
+
+# Frozen CSV evidence keeps original bytes for SHA-256 verification.
+docs/paper_results/releases/**/*.csv -text whitespace=cr-at-eol
