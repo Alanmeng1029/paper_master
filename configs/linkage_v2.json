@@ -1,0 +1,19 @@
+{
+  "version": "linkage_v2",
+  "horizons": [30, 60],
+  "windows": [0, 1, 2, 3, 4],
+  "reuse42": ["LA", "LB", "LD", "GB", "MB", "MIK", "MCplus"],
+  "stages": [
+    ["bridge", ["B"], [42]],
+    ["slot", ["LA_slot", "LB_slot", "LD_slot"], [42]],
+    ["lstm", ["LB", "LD"], [43, 44]],
+    ["gru", ["GB", "MB", "MIK", "B"], [43, 44]]
+  ],
+  "families": {
+    "bridge": [["MCplus","B"], ["B","MIK"], ["MCplus","MIK"]],
+    "network": [["GB","MB"], ["MB","MIK"], ["LB","LD"], ["LB","MIK"], ["B","MB"]],
+    "slot": [["LA","LA_slot"], ["LB","LB_slot"], ["LD","LD_slot"]],
+    "inputs": [["LA","LB"], ["LB_slot","LD_slot"], ["LA_slot","LB_slot"]],
+    "change": [["LA","LB","LA_slot","LB_slot"], ["LB","LD","LB_slot","LD_slot"]]
+  }
+}

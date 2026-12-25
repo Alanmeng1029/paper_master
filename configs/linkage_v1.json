@@ -1,0 +1,29 @@
+{
+  "version": "linkage_v1",
+  "seeds": [42, 43, 44],
+  "epochs": 100, "patience": 10, "batch": 1024,
+  "lr": 0.001, "clip": 5.0, "filters": 8,
+  "tree_depths": [3, 5, 7, 10], "trees": 900, "tree_lr": 0.1,
+  "replicates": 5000, "blocks": [5, 1, 10],
+  "v2_sha256": "9913e285b5e8e436e2468508850e542a6f4a57138d8e525812dfd0892f5daffb",
+  "input_sha256": "7c9b17e16e290fdc07c78ee9b942811b651bdf0a60f76ee624407a2fdfe37691",
+  "expected_rows": {"30": {"69":592783, "81":696314}, "60":{"69":296482,"81":348252}},
+  "stages": {
+    "core": ["LB", "GB", "MB", "MIK"],
+    "loss": ["L0", "LQ", "LS", "LB"],
+    "scale": ["LB", "LBlock", "MLB", "GB", "MB"],
+    "signal": ["MB", "MD", "MK", "MIK", "MR"],
+    "inputs": ["LA", "LB", "LC", "LD"],
+    "sector": ["LA", "LB", "LC", "LD", "LAi", "LBi", "LCi", "LDi"],
+    "paper": ["LB", "GB", "MB", "LCplus", "GCplus", "MCplus"],
+    "tree": ["XS", "XU"]
+  },
+  "pairs": {
+    "loss": [["L0","LQ"],["L0","LS"],["LQ","LB"],["LS","LB"]],
+    "scale": [["LB","LBlock"],["LBlock","MLB"],["GB","MB"],["LB","MB"]],
+    "signal": [["MB","MD"],["MB","MK"],["MB","MIK"],["MD","MIK"],["MK","MIK"],["MD","MR"],["LB","MIK"],["MCplus","MIK"]],
+    "industry": [["LA","LB"],["LA","LC"],["LB","LD"],["LA","LAi"],["LB","LBi"],["LC","LCi"],["LD","LDi"],["LB","LCi"],["LBi","LDi"],["LCi","LCplus"]],
+    "paper": [["LB","LCplus"],["GB","GCplus"],["MB","MCplus"],["GCplus","MCplus"]],
+    "tree": [["XS","XU"]]
+  }
+}

@@ -14,13 +14,53 @@ from torch.utils.data import Dataset, DataLoader, Sampler
 from copy import deepcopy
 
 
-def require_mps():
-    """The user requires Mac GPU training; CPU fallback is never acceptable."""
+def require_accelerator():
+    """Require a GPU accelerator (CUDA or Mac MPS); CPU fallback is forbidden."""
     if os.environ.get('PYTORCH_ENABLE_MPS_FALLBACK','0')!='0':
         raise RuntimeError('CPU fallback is forbidden; unset PYTORCH_ENABLE_MPS_FALLBACK or set it to 0')
-    if not torch.backends.mps.is_available():
-        raise RuntimeError('Mac MPS GPU is unavailable in this process; CPU training is forbidden')
-    return torch.device('mps')
+    if torch.cuda.is_available():
+        return torch.device('cuda')
+    if torch.backends.mps.is_available():
+        return torch.device('mps')
+    raise RuntimeError('GPU (CUDA/MPS) is unavailable in this process; CPU training is forbidden')
+
+
+def require_mps():
+    """Backward-compatible alias returning CUDA (when available) or Mac MPS."""
+    return require_accelerator()
+
+
+def sync_device(device):
+    kind = device.type if isinstance(device, torch.device) else str(device).split(':')[0]
+    if kind == 'cuda':
+        torch.cuda.synchronize(device)
+    elif kind == 'mps':
+        torch.mps.synchronize()
+
+
+def empty_device_cache(device):
+    kind = device.type if isinstance(device, torch.device) else str(device).split(':')[0]
+    if kind == 'cuda':
+        torch.cuda.empty_cache()
+    elif kind == 'mps':
+        torch.mps.empty_cache()
+
+
+def device_memory_stats(device):
+    kind = device.type if isinstance(device, torch.device) else str(device).split(':')[0]
+    if kind == 'mps':
+        return {
+            'mps_tensor_bytes': torch.mps.current_allocated_memory(),
+            'mps_driver_bytes': torch.mps.driver_allocated_memory(),
+        }
+    if kind == 'cuda':
+        return {
+            'mps_tensor_bytes': 0,
+            'mps_driver_bytes': 0,
+            'cuda_allocated_bytes': torch.cuda.memory_allocated(device),
+            'cuda_reserved_bytes': torch.cuda.memory_reserved(device),
+        }
+    return {'mps_tensor_bytes': 0, 'mps_driver_bytes': 0}
 
 
 def author_mlp(input_size: int) -> nn.Module:
@@ -263,7 +303,7 @@ def fit_author_mlp(train_x,train_y,valid_x,valid_y,*,seed=42,epochs=200,batch_si
                 raise ValueError('nonfinite training loss')
             loss.backward(); optimizer.step()
         if not torch.isfinite(loss).item(): raise ValueError('nonfinite training loss')
-        torch.mps.synchronize(); training_seconds=time.perf_counter()-epoch_started
+        sync_device(device); training_seconds=time.perf_counter()-epoch_started
         validation_started=time.perf_counter()
         model.eval(); total=0.; n=0
         with torch.no_grad():
@@ -279,11 +319,11 @@ def fit_author_mlp(train_x,train_y,valid_x,valid_y,*,seed=42,epochs=200,batch_si
         if progress is not None: progress(history[-1])
         if stopping.update(loss,model,epoch): break
     stopping.restore(model); model.eval()
-    torch.mps.synchronize()
+    sync_device(device)
     audit={'epochs':history,'best_epoch':stopping.best_epoch,
         'best_validation_loss':stopping.best_loss,'refit':False,
         'device':str(next(model.parameters()).device),'cpu_fallback':False,
-        'mps_tensor_bytes':torch.mps.current_allocated_memory(),'mps_driver_bytes':torch.mps.driver_allocated_memory(),
+        **device_memory_stats(device),
         'normalized_f32_cache':normalized_f32_cache,
         'normalized_cache_bytes':normalized_bytes,
         'normalized_cache_storage':'memory' if cache_in_memory else ('memmap' if normalized_f32_cache else 'none'),
@@ -302,6 +342,9 @@ def normalize_float32_blocks(values, stats, block_rows):
     """Bound temporary memory without changing any normalization arithmetic."""
     if block_rows < 1:
         raise ValueError("positive normalization block size required")
+    if os.environ.get("POSTDEFENSE_LOW_MEM", "0") == "1":
+        from .memory_variant import normalize_owned_memmap
+        return normalize_owned_memmap(values, stats, block_rows)
     result = np.empty(values.shape, dtype=np.float32)
     for offset in range(0, len(values), block_rows):
         result[offset:offset + block_rows] = np.asarray(
@@ -313,7 +356,8 @@ def normalize_float32_blocks(values, stats, block_rows):
 
 def fit_paper_lstm(train_x, train_y, valid_x, valid_y, *, sequence_length, channels,
                    seed=42, epochs=100, batch_size=1024, patience=10,
-                   learning_rate=.001, progress=None, finite_check_interval=16, normalization_block_rows=None):
+                   learning_rate=.001, progress=None, finite_check_interval=16, normalization_block_rows=None,
+                   model_factory=None):
     """Fit the paper-specified LSTM on MPS and restore its best validation weights."""
     if train_x.ndim != 2 or valid_x.ndim != 2:
         raise ValueError("LSTM fitting expects flat feature matrices")
@@ -337,7 +381,7 @@ def fit_paper_lstm(train_x, train_y, valid_x, valid_y, *, sequence_length, chann
                        shuffle=True, collate_fn=normalized_batch_collate)
     validation = DataLoader(ArrayRows(normalized_valid_x, normalized_valid_y), batch_size=batch_size,
                             shuffle=False, collate_fn=normalized_batch_collate)
-    model = paper_lstm(sequence_length, channels).to(device)
+    model = (model_factory or paper_lstm)(sequence_length, channels).to(device)
     optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate, eps=1e-8)
     stopping = BestValidationWeights(patience)
     history = []
@@ -353,7 +397,7 @@ def fit_paper_lstm(train_x, train_y, valid_x, valid_y, *, sequence_length, chann
             loss.backward(); optimizer.step()
         if not torch.isfinite(loss).item():
             raise ValueError("nonfinite LSTM training loss")
-        torch.mps.synchronize(); training_seconds = time.perf_counter() - epoch_started
+        sync_device(device); training_seconds = time.perf_counter() - epoch_started
         validation_started = time.perf_counter()
         model.eval(); total = 0.0; count = 0
         with torch.no_grad():
@@ -371,15 +415,14 @@ def fit_paper_lstm(train_x, train_y, valid_x, valid_y, *, sequence_length, chann
             progress(row)
         if stopping.update(validation_loss, model, epoch):
             break
-    stopping.restore(model); model.eval(); torch.mps.synchronize()
+    stopping.restore(model); model.eval(); sync_device(device)
     audit = {"epochs": history, "best_epoch": stopping.best_epoch,
              "best_validation_loss": stopping.best_loss, "refit": False,
              "device": str(next(model.parameters()).device), "cpu_fallback": False,
              "architecture": {"hidden": [128, 64], "batch_norm": False,
                               "sequence_length": sequence_length, "channels": channels},
              "state_policy": "zero initial state for every independent batch",
-             "mps_tensor_bytes": torch.mps.current_allocated_memory(),
-             "mps_driver_bytes": torch.mps.driver_allocated_memory(),
+             **device_memory_stats(device),
              "normalization": "training-only population moments by flattened sequence position",
              "normalization_block_rows": normalization_block_rows}
     return model, x_stats, y_stats, audit

@@ -3,11 +3,27 @@ from __future__ import annotations
 from datetime import date
 import hashlib
 import json
+import os
 from pathlib import Path
+import resource
+import sys
 from typing import Iterable
 from uuid import uuid4
 
 import polars as pl
+
+
+def peak_rss_bytes() -> int:
+    """Return process peak RSS in bytes on both macOS (bytes) and Linux (KiB)."""
+    rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return int(rss) if sys.platform == "darwin" else int(rss) * 1024
+
+
+def rss_limit_bytes(default_gib: float = 8.0) -> int:
+    """Return RSS memory gate in bytes, overridable via POSTDEFENSE_RSS_LIMIT_GIB."""
+    override = os.environ.get("POSTDEFENSE_RSS_LIMIT_GIB")
+    gib = float(override) if override else float(default_gib)
+    return int(gib * 2**30)
 
 
 def parquet_files(root: Path, pattern: str) -> list[Path]:

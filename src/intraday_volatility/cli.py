@@ -24,6 +24,14 @@ def parse_day(value: str) -> date:
 
 
 def main() -> None:
+    # Keep heavyweight experiment imports and its config namespace isolated.
+    import sys
+    if len(sys.argv) > 1 and sys.argv[1] == "postdefense":
+        from .postdefense import arguments, run
+        post = argparse.ArgumentParser(prog="intraday-vol postdefense")
+        arguments(post)
+        run(post.parse_args(sys.argv[2:]))
+        return
     parser = argparse.ArgumentParser(prog="intraday-vol")
     parser.add_argument("--config", type=Path, default=Path("configs/research.yaml"))
     commands = parser.add_subparsers(dest="command", required=True)

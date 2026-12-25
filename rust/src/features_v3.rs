@@ -43,6 +43,10 @@ struct Args {
     channels: Vec<String>,
     #[arg(long)]
     industry_input: Option<PathBuf>,
+    #[arg(long)]
+    cluster_input: Option<PathBuf>,
+    #[arg(long)]
+    random_group_input: Option<PathBuf>,
     #[arg(long, default_value = "retain", value_parser = ["retain", "origin-only", "origin-and-target"])]
     zero_policy: String,
 }
@@ -224,10 +228,12 @@ fn main() -> Result<()> {
         anyhow::bail!("augmented features require --market-input for canonical observations")
     }
     let mut industry = vec![];
+    let mut cluster = vec![];
+    let mut random_group = vec![];
     if !a.channels.is_empty() {
-        anyhow::ensure!(!["har", "lasso"].contains(&a.model.as_str()), "custom channels require lag models");
+        anyhow::ensure!(a.model != "lasso", "custom channels do not define an author LASSO");
         anyhow::ensure!(a.channels[0] == "own", "first channel must be own");
-        anyhow::ensure!(a.channels.iter().all(|c| ["own", "market", "industry", "repeat_market"].contains(&c.as_str())), "unknown channel");
+        anyhow::ensure!(a.channels.iter().all(|c| ["own", "market", "industry", "repeat_market", "cluster", "random"].contains(&c.as_str())), "unknown channel");
         if a.channels.iter().any(|c| c == "market" || c == "repeat_market") {
             anyhow::ensure!(market.iter().all(|v| v.is_finite()), "missing canonical market");
         }
@@ -246,6 +252,26 @@ fn main() -> Result<()> {
             }
             anyhow::ensure!(industry.len() == own.len(), "incomplete industry grid");
         }
+        for (name, input, values) in [
+            ("cluster", &a.cluster_input, &mut cluster),
+            ("random", &a.random_group_input, &mut random_group),
+        ] {
+            if !a.channels.iter().any(|c| c == name) { continue; }
+            let path = input.as_ref().context(format!("{name} channel requires an input"))?;
+            for batch in ParquetRecordBatchReaderBuilder::try_new(File::open(path)?)?.build()? {
+                let batch = batch?;
+                let d = datea(&batch, "trade_date")?;
+                let sl = i64a(&batch, "slot")?;
+                let v = f(&batch, "market_log_rv")?;
+                anyhow::ensure!(v.null_count() == 0 && d.null_count() == 0 && sl.null_count() == 0, "null auxiliary input");
+                for j in 0..batch.num_rows() {
+                    let i = values.len();
+                    anyhow::ensure!(i < own.len() && d.value(j) == day[i] && sl.value(j) == slot[i] && v.value(j).is_finite(), "invalid {name} grid at {i}");
+                    values.push(v.value(j));
+                }
+            }
+            anyhow::ensure!(values.len() == own.len(), "incomplete {name} grid");
+        }
     }
     let p = 20 * bins(a.horizon)?;
     let hs = windows(a.horizon)?;
@@ -257,8 +283,15 @@ fn main() -> Result<()> {
         let mut x = vec![];
         if a.model == "har" {
             x.push(own[i]);
-            for source in [&own, &market] {
-                if std::ptr::eq(source, &market) && !augmented {
+            let sources: Vec<&Vec<f64>> = if a.channels.is_empty() { vec![&own, &market] } else {
+                a.channels.iter().map(|c| match c.as_str() {
+                    "own" => &own, "market" | "repeat_market" => &market,
+                    "industry" => &industry, "cluster" => &cluster, "random" => &random_group,
+                    _ => unreachable!(),
+                }).collect()
+            };
+            for source in sources {
+                if a.channels.is_empty() && std::ptr::eq(source, &market) && !augmented {
                     continue;
                 }
                 for &w in &hs {
@@ -286,7 +319,8 @@ fn main() -> Result<()> {
             let channels: Vec<&Vec<f64>> = if !a.channels.is_empty() {
                 a.channels.iter().map(|c| match c.as_str() {
                     "own" => &own, "market" | "repeat_market" => &market,
-                    "industry" => &industry, _ => unreachable!(),
+                    "industry" => &industry, "cluster" => &cluster, "random" => &random_group,
+                    _ => unreachable!(),
                 }).collect()
             } else if a.model == "lasso" {
                 vec![&own, &ret]
